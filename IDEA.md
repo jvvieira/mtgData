@@ -85,4 +85,5 @@ Uma aplicação web local que:
 ## Documentação
 
 - Spec de design: `docs/superpowers/specs/2026-12-13-mtgdata-design.md`
+- Workflow do projeto: `WORKFLOW.md`
 - Issue do projeto: https://github.com/jvvieira/mtgData/issues/1
