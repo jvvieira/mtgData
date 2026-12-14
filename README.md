@@ -1,0 +1,68 @@
+# mtgData
+
+Aplicativo web local para manter o inventário da coleção de Magic: The Gathering
+espelhando a organização física (caixas e pastas) e responder "dado este deck, o
+que eu ainda não tenho?".
+
+A coleção entra por um export CSV do Delver Lens (padrão LigaMagic) e os decks
+por texto colado (Moxfield, MTGGoldfish, MTGTop8). O app cruza os dois por nome
+de carta e produz a want list.
+
+## Estado atual
+
+Backend Go com esqueleto da API e `GET /api/health`; execução via Docker Compose.
+O frontend e as demais rotas chegam nas próximas tasks do plano.
+
+## Como rodar
+
+Pré-requisitos: Docker e Docker Compose.
+
+```bash
+docker compose up --build
+```
+
+O backend sobe em `http://localhost:8081` (porta interna `8080`).
+
+```bash
+curl http://localhost:8081/api/health
+# {"status":"ok"}
+```
+
+Os dados persistem em `./data`, montado em `/data` no container. O diretório é
+configurado por `MTGDATA_DIR` (padrão `/data`).
+
+### Testes
+
+```bash
+cd backend && go test ./...
+./scripts/smoke-backend.sh
+```
+
+O smoke test sobe o backend com Docker Compose, espera o health responder e
+derruba os containers ao final. Sem Go instalado no host, os testes podem rodar
+no container:
+
+```bash
+docker run --rm -v "$PWD/backend":/src -w /src golang:1.22-alpine go test ./...
+```
+
+## Estrutura
+
+```
+backend/cmd/server/        entrada do servidor HTTP
+backend/internal/api/      router e handlers HTTP
+scripts/smoke-backend.sh   verificação de ponta a ponta do backend
+docker-compose.yml         orquestração dos serviços
+```
+
+## Documentação
+
+- Visão do produto e regras de negócio: [`IDEA.md`](IDEA.md)
+- Spec da v1: [`docs/superpowers/specs/2026-12-13-mtgdata-design.md`](docs/superpowers/specs/2026-12-13-mtgdata-design.md)
+- Plano de implementação: [`docs/superpowers/plans/2026-12-13-mtgdata.md`](docs/superpowers/plans/2026-12-13-mtgdata.md)
+- Processo de trabalho: [`WORKFLOW.md`](WORKFLOW.md)
+
+## Fora de escopo (v1)
+
+Preços, escaneamento por câmera, app mobile, multiusuário/login, importação de
+deck por URL e validação de legalidade de formato.

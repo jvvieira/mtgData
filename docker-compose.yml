@@ -1,0 +1,9 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      MTGDATA_DIR: /data
+    volumes:
+      - ./data:/data
+    ports:
+      - "8081:8080"
