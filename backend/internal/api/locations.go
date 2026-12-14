@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jvvieira/mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/domain"
 )
 
 var errLocationNotFound = errors.New("location not found")

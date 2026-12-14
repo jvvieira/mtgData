@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/jvvieira/mtgdata/internal/domain"
-	"github.com/jvvieira/mtgdata/internal/store"
+	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/store"
 )
 
 // Handlers carries the dependencies shared by the HTTP handlers.

@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jvvieira/mtgdata/internal/api"
-	"github.com/jvvieira/mtgdata/internal/domain"
-	"github.com/jvvieira/mtgdata/internal/store"
+	"jvvieira-mtgdata/internal/api"
+	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/store"
 )
 
 func main() {

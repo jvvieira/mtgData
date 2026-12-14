@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jvvieira/mtgdata/internal/domain"
-	"github.com/jvvieira/mtgdata/internal/store"
+	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/store"
 )
 
 type locationWithCounts struct {
