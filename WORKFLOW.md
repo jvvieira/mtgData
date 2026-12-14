@@ -50,15 +50,23 @@ O status vem do campo **nativo** do GitHub (Backlog, Todo, In progress, In revie
 O primeiro passo de toda task é mover a issue para `In progress`. O PR usa `Closes #N` no corpo, então o merge fecha a issue como completed — e o GitHub define `Done`.
 
 ```bash
-# mover o status
+# ao começar a task
 gh api -X PATCH repos/jvvieira/mtgData/issues/<n> -f status="In progress"
 
-# conferir
-gh api repos/jvvieira/mtgData/issues/<n> --jq .status.name
+# ao abrir o PR (ou marcar ready for review)
+gh api -X PATCH repos/jvvieira/mtgData/issues/<n> -f status="In review"
 
-# listar o que está em andamento
+# após o merge: confirmar o fechamento e o status
+gh api repos/jvvieira/mtgData/issues/<n> --jq '"\(.state) \(.status.name)"'
+
+# listar o que está em andamento / em review
 gh issue list --repo jvvieira/mtgData --search 'status:"In progress"'
+gh issue list --repo jvvieira/mtgData --search 'status:"In review"'
 ```
+
+> **Armadilha:** aplicar qualquer status de issue aberta em uma issue **fechada** a reabre. Nunca rode `PATCH status` em lote sobre todas as issues; confira `state` antes de tocar no status, e use `status="Done"` apenas para fechar como completed.
+
+Depois do merge, o checklist do épico também muda no mesmo momento: marque `- [x] #N` na issue #1. O épico só fecha quando o checklist estiver completo.
 
 ### 1. Descoberta
 
