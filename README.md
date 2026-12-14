@@ -51,6 +51,7 @@ docker run --rm -v "$PWD/backend":/src -w /src golang:1.22-alpine go test ./...
 ```
 backend/cmd/server/        entrada do servidor HTTP
 backend/internal/api/      router e handlers HTTP
+backend/internal/store/    persistência JSON com escrita atômica
 scripts/smoke-backend.sh   verificação de ponta a ponta do backend
 docker-compose.yml         orquestração dos serviços
 ```
