@@ -1,10 +1,17 @@
 package api
 
-import "net/http"
+import (
+	"net/http"
 
-// Handlers carries the dependencies shared by the HTTP handlers. It is empty
-// until the first stores and services are added by later tasks.
-type Handlers struct{}
+	"github.com/jvvieira/mtgdata/internal/domain"
+	"github.com/jvvieira/mtgdata/internal/store"
+)
+
+// Handlers carries the dependencies shared by the HTTP handlers.
+type Handlers struct {
+	Locations *store.File[domain.Location]
+	Items     *store.File[domain.InventoryItem]
+}
 
 // NewRouter builds the HTTP router for the API.
 func NewRouter(h *Handlers) http.Handler {
@@ -13,5 +20,9 @@ func NewRouter(h *Handlers) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+	mux.HandleFunc("GET /api/locations", h.listLocations)
+	mux.HandleFunc("POST /api/locations", h.createLocation)
+	mux.HandleFunc("PATCH /api/locations/{id}", h.patchLocation)
+	mux.HandleFunc("DELETE /api/locations/{id}", h.deleteLocation)
 	return mux
 }

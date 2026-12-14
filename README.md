@@ -10,8 +10,22 @@ de carta e produz a want list.
 
 ## Estado atual
 
-Backend Go com esqueleto da API e `GET /api/health`; execução via Docker Compose.
+Backend Go com `GET /api/health` e CRUD de locais; execução via Docker Compose.
 O frontend e as demais rotas chegam nas próximas tasks do plano.
+
+## API
+
+| Método | Rota | Função |
+|---|---|---|
+| GET | `/api/health` | health check |
+| GET | `/api/locations` | lista locais com `directCount` e `totalCount` (inclui descendentes) |
+| POST | `/api/locations` | cria local (`name` obrigatório; `type` padrão `outro`) |
+| PATCH | `/api/locations/{id}` | renomeia/edita local |
+| DELETE | `/api/locations/{id}` | exclui local; `?cascade=true` remove descendentes e itens |
+
+Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
+quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
+sem `?cascade=true` responde `409`.
 
 ## Como rodar
 
@@ -29,7 +43,8 @@ curl http://localhost:8081/api/health
 ```
 
 Os dados persistem em `./data`, montado em `/data` no container. O diretório é
-configurado por `MTGDATA_DIR` (padrão `/data`).
+configurado por `MTGDATA_DIR` (padrão `/data`); cada entidade vive em um arquivo
+JSON (`locations.json`, `inventory.json`).
 
 ### Testes
 
@@ -51,6 +66,7 @@ docker run --rm -v "$PWD/backend":/src -w /src golang:1.22-alpine go test ./...
 ```
 backend/cmd/server/        entrada do servidor HTTP
 backend/internal/api/      router e handlers HTTP
+backend/internal/domain/   modelos de domínio
 backend/internal/store/    persistência JSON com escrita atômica
 scripts/smoke-backend.sh   verificação de ponta a ponta do backend
 docker-compose.yml         orquestração dos serviços
