@@ -1,3 +1,3 @@
-module github.com/jvvieira/mtgdata
+module jvvieira-mtgdata
 
 go 1.22
