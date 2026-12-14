@@ -13,6 +13,7 @@ adaptado às skills do Superpowers e ao tamanho deste projeto.
 - **Fatias verticais.** Cada ticket atravessa todas as camadas necessárias (dados, API, UI, teste) e termina demonstrável ou verificável sozinho. Um ticket é uma bala traçante, não uma lista de passos por camada.
 - **TDD sempre.** Teste que falha → implementação mínima → teste que passa → commit. Sem código de produção antes do teste vermelho.
 - **Um ticket, um PR.** Branches curtas, PR pequeno, review antes do merge. O PR fecha a issue correspondente.
+- **Status é o estado real.** Começou a task? `In progress`. PR pronto? `In review`. Mergeou? `Done`.
 - **Contexto limpo.** Descoberta, spec, plano e tickets vivem na mesma sessão. Cada implementação começa em contexto fresco, apontando para a issue e a spec em vez de colar o plano inteiro.
 - **Documentação faz parte do pronto.** Mudou comportamento, o README muda no mesmo PR.
 
@@ -32,6 +33,32 @@ ideia → descoberta → spec → plano → tickets → implementação → revi
 | Review | Está de acordo com o padrão e com a spec? | Relatório de review no PR | Achados resolvidos |
 | Merge | Pode entrar na `main`? | PR mergeado, issue fechada | Suíte completa verde |
 | Retro | O ambiente ajudou ou atrapalhou? | Ajustes em skills/docs | Opcional, após sessões difíceis |
+
+## Ciclo de vida da issue
+
+O status vem do campo **nativo** do GitHub (Backlog, Todo, In progress, In review, Done, Not planned, Duplicate). Labels continuam marcando área (`task`, `backend`, `frontend`), não estágio.
+
+| Momento | Status | Como |
+|---|---|---|
+| Issue criada | Todo | definido na criação |
+| Desenvolvimento começa | In progress | movido manualmente antes do primeiro código |
+| PR linkado como draft | In progress | automático pelo GitHub |
+| PR pronto para review | In review | automático ao marcar ready for review |
+| Merge na `main` | Done | automático ao fechar a issue com `Closes #N` |
+| Descartado | Not planned | ao fechar como not planned |
+
+O primeiro passo de toda task é mover a issue para `In progress`. O PR usa `Closes #N` no corpo, então o merge fecha a issue como completed — e o GitHub define `Done`.
+
+```bash
+# mover o status
+gh api -X PATCH repos/jvvieira/mtgData/issues/<n> -f status="In progress"
+
+# conferir
+gh api repos/jvvieira/mtgData/issues/<n> --jq .status.name
+
+# listar o que está em andamento
+gh issue list --repo jvvieira/mtgData --search 'status:"In progress"'
+```
 
 ### 1. Descoberta
 
@@ -78,12 +105,12 @@ Tickets que podem começar juntos não recebem dependência artificial. A ordem 
 
 Para cada ticket:
 
-1. Crie a branch a partir da `main`: `feat/<issue>-<slug>`.
+1. Mova a issue para `In progress` e crie a branch a partir da `main`: `feat/<issue>-<slug>`.
 2. Escreva o teste que falha e rode para ver a falha certa (feature ausente, não erro de sintaxe).
 3. Implemente o mínimo para passar. Refatore com o teste verde.
 4. Rode a suíte do projeto, não só o teste novo.
 5. Atualize o README se o comportamento mudou.
-6. Commit e PR que feche a issue (`Closes #N`).
+6. Commit e PR que feche a issue (`Closes #N`); marque o PR como ready for review quando os testes estiverem verdes.
 
 **Gate:** o ticket termina com os critérios de aceite verdes e a suíte inteira verde. Pare e peça o OK antes do próximo ticket.
 
@@ -95,7 +122,7 @@ Rode `code-review` sobre o diff do PR em dois eixos: **Standards** (o código se
 
 ### 6. Merge e fechamento
 
-Faça merge do PR na `main`, feche a issue e marque o item no checklist do épico. O épico só fecha quando todas as tasks estiverem mergeadas e a definição de pronto da v1 for verdadeira.
+Faça merge do PR na `main`. O `Closes #N` fecha a issue como completed e o GitHub define o status `Done`; confirme com `gh api repos/jvvieira/mtgData/issues/<n> --jq .status.name` e marque o item no checklist do épico. O épico só fecha quando todas as tasks estiverem mergeadas e a definição de pronto da v1 for verdadeira.
 
 ### 7. Retro
 
@@ -192,7 +219,7 @@ Teste comportamento: entrada, saída e efeitos observáveis. Evite asserção so
 - cada teste novo foi visto falhando antes da implementação;
 - suíte backend/frontend verde;
 - README atualizado quando o comportamento mudou;
-- PR revisado e issue fechada pelo merge.
+- PR revisado e issue fechada pelo merge, com status `Done`.
 
 **Versão/épico:**
 
@@ -217,6 +244,7 @@ O corte é por tamanho e risco, nunca por pressa. O gate de aprovação da spec 
 | Ticket horizontal ("criar todo o backend") | Fatia vertical verificável de ponta a ponta |
 | Teste escrito depois da implementação | Escreva o teste, veja falhar, implemente |
 | PR que mistura várias tasks | Um ticket, um PR, um objetivo |
+| Issue parada em Todo enquanto o código anda | Mova para `In progress` ao começar; `In review` com PR pronto; `Done` no merge |
 | Plano colado inteiro no prompt de implementação | Aponte para a issue e a spec; carregue o resto sob demanda |
 | README desatualizado "para depois" | Atualize no mesmo PR que muda o comportamento |
 
