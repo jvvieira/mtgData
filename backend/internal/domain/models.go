@@ -10,10 +10,29 @@ type Location struct {
 	Order    int    `json:"order"`
 }
 
-// InventoryItem is a specific printing of a card stored in a location. Later
-// tasks add the remaining card fields.
+// InventoryItem is a specific printing of a card stored in a location.
 type InventoryItem struct {
-	ID         string `json:"id"`
-	LocationID string `json:"locationId"`
-	Quantity   int    `json:"quantity"`
+	ID              string   `json:"id"`
+	LocationID      string   `json:"locationId"`
+	NameEn          string   `json:"nameEn"`
+	NamePt          string   `json:"namePt"`
+	SetCode         string   `json:"setCode"`
+	SetNameEn       string   `json:"setNameEn"`
+	SetNamePt       string   `json:"setNamePt"`
+	CollectorNumber string   `json:"collectorNumber"`
+	Quantity        int      `json:"quantity"`
+	Condition       string   `json:"condition"`
+	Language        string   `json:"language"`
+	Rarity          string   `json:"rarity"`
+	Color           string   `json:"color"`
+	Colors          []string `json:"colors,omitempty"`
+	CMC             *float64 `json:"cmc,omitempty"`
+	Extras          string   `json:"extras"`
+	Comment         string   `json:"comment"`
+	ImageSmall      string   `json:"imageSmall,omitempty"`
+	ImageNormal     string   `json:"imageNormal,omitempty"`
+	Enriched        bool     `json:"enriched"`
+	Manual          bool     `json:"manual"`
+	NameKey         string   `json:"nameKey"`
+	TypeLine        string   `json:"typeLine,omitempty"`
 }
