@@ -36,3 +36,13 @@ type InventoryItem struct {
 	NameKey         string   `json:"nameKey"`
 	TypeLine        string   `json:"typeLine,omitempty"`
 }
+
+// DeckCard is a card entry in a deck.
+type DeckCard struct {
+	ID         string `json:"id"`
+	NameEN     string `json:"nameEn"`
+	NameKey    string `json:"nameKey"`
+	Quantity   int    `json:"quantity"`
+	Section    string `json:"section"`
+	ImageSmall string `json:"imageSmall,omitempty"`
+}
