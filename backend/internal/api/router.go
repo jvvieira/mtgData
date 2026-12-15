@@ -24,5 +24,6 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("POST /api/locations", h.createLocation)
 	mux.HandleFunc("PATCH /api/locations/{id}", h.patchLocation)
 	mux.HandleFunc("DELETE /api/locations/{id}", h.deleteLocation)
+	mux.HandleFunc("POST /api/locations/{id}/import", h.importLocationCSV)
 	return mux
 }
