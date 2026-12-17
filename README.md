@@ -27,6 +27,7 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | GET/PATCH/DELETE | `/api/decks/{id}` | lê/edita/remove deck (`text` no PATCH substitui a lista) |
 | POST | `/api/decks/{id}/cards` | adiciona carta ao deck |
 | PATCH/DELETE | `/api/decks/{id}/cards/{cardId}` | edita/remove carta do deck |
+| GET | `/api/decks/{id}/want` | want do deck (`includeBasics=true` inclui básicos/tokens) |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
