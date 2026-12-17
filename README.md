@@ -28,6 +28,7 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | POST | `/api/decks/{id}/cards` | adiciona carta ao deck |
 | PATCH/DELETE | `/api/decks/{id}/cards/{cardId}` | edita/remove carta do deck |
 | GET | `/api/decks/{id}/want` | want do deck (`includeBasics=true` inclui básicos/tokens) |
+| GET | `/api/want` | want geral consolidada (pools exclusive/shared) |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)

@@ -70,3 +70,59 @@ func TestIsBasicAndIsToken(t *testing.T) {
 		t.Error("normal card should not be token")
 	}
 }
+
+func TestExclusiveDecksSumDemand(t *testing.T) {
+	decks := []domain.Deck{
+		{ID: "d1", Name: "A", Pool: "exclusive", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+		{ID: "d2", Name: "B", Pool: "exclusive", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+	}
+	items := []domain.InventoryItem{{NameEn: "Bolt", NameKey: "bolt", Quantity: 1}}
+	rows := General(decks, items, false)
+	if len(rows) != 1 {
+		t.Fatalf("rows=%+v", rows)
+	}
+	if rows[0].Needed != 2 || rows[0].Owned != 1 || rows[0].Missing != 1 {
+		t.Fatalf("row=%+v", rows[0])
+	}
+}
+
+func TestSharedDecksCountMaxOnce(t *testing.T) {
+	decks := []domain.Deck{
+		{ID: "d1", Name: "A", Pool: "shared", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+		{ID: "d2", Name: "B", Pool: "shared", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 2, Section: "mainboard"}}},
+	}
+	items := []domain.InventoryItem{{NameEn: "Bolt", NameKey: "bolt", Quantity: 1}}
+	rows := General(decks, items, false)
+	if len(rows) != 1 || rows[0].Needed != 2 || rows[0].Missing != 1 {
+		t.Fatalf("rows=%+v", rows)
+	}
+}
+
+func TestMixedPoolSumsExclusivePlusSharedMax(t *testing.T) {
+	decks := []domain.Deck{
+		{ID: "d1", Name: "Ex", Pool: "exclusive", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+		{ID: "d2", Name: "Sh1", Pool: "shared", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 2, Section: "mainboard"}}},
+		{ID: "d3", Name: "Sh2", Pool: "shared", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+	}
+	rows := General(decks, nil, false)
+	if len(rows) != 1 || rows[0].Needed != 3 || rows[0].Missing != 3 {
+		t.Fatalf("rows=%+v", rows)
+	}
+}
+
+func TestRowsListUsingDecks(t *testing.T) {
+	decks := []domain.Deck{
+		{ID: "d1", Name: "Ex", Pool: "exclusive", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+		{ID: "d2", Name: "Sh", Pool: "shared", Cards: []domain.DeckCard{{NameEN: "Bolt", NameKey: "bolt", Quantity: 1, Section: "mainboard"}}},
+	}
+	rows := General(decks, nil, false)
+	if len(rows) != 1 || len(rows[0].Decks) != 2 {
+		t.Fatalf("rows=%+v", rows)
+	}
+	if rows[0].Decks[0].ID != "d1" || rows[0].Decks[0].Pool != "exclusive" {
+		t.Fatalf("deck0=%+v", rows[0].Decks[0])
+	}
+	if rows[0].Decks[1].ID != "d2" || rows[0].Decks[1].Pool != "shared" {
+		t.Fatalf("deck1=%+v", rows[0].Decks[1])
+	}
+}

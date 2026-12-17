@@ -35,5 +35,6 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("PATCH /api/decks/{id}/cards/{cardId}", h.patchDeckCard)
 	mux.HandleFunc("DELETE /api/decks/{id}/cards/{cardId}", h.deleteDeckCard)
 	mux.HandleFunc("GET /api/decks/{id}/want", h.getDeckWant)
+	mux.HandleFunc("GET /api/want", h.getGeneralWant)
 	return mux
 }
