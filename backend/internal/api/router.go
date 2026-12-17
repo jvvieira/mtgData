@@ -12,6 +12,7 @@ type Handlers struct {
 	Locations *store.File[domain.Location]
 	Items     *store.File[domain.InventoryItem]
 	Decks     *store.File[domain.Deck]
+	WishLists *store.File[domain.WishList]
 }
 
 // NewRouter builds the HTTP router for the API.
@@ -36,5 +37,14 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("DELETE /api/decks/{id}/cards/{cardId}", h.deleteDeckCard)
 	mux.HandleFunc("GET /api/decks/{id}/want", h.getDeckWant)
 	mux.HandleFunc("GET /api/want", h.getGeneralWant)
+	mux.HandleFunc("GET /api/wishlists", h.listWishLists)
+	mux.HandleFunc("POST /api/wishlists", h.createWishList)
+	mux.HandleFunc("GET /api/wishlists/{id}", h.getWishList)
+	mux.HandleFunc("PATCH /api/wishlists/{id}", h.patchWishList)
+	mux.HandleFunc("DELETE /api/wishlists/{id}", h.deleteWishList)
+	mux.HandleFunc("POST /api/wishlists/{id}/cards", h.addWishCard)
+	mux.HandleFunc("PATCH /api/wishlists/{id}/cards/{cardId}", h.patchWishCard)
+	mux.HandleFunc("DELETE /api/wishlists/{id}/cards/{cardId}", h.deleteWishCard)
+	mux.HandleFunc("GET /api/wishlists/{id}/want", h.getWishListWant)
 	return mux
 }

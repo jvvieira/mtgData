@@ -239,3 +239,53 @@ func inventoryIndex(items []domain.InventoryItem) (owned map[string]int, ownedIm
 	return owned, ownedImage, ownedBasic
 }
 
+
+func ForWishList(l domain.WishList, items []domain.InventoryItem) []Row {
+	owned, ownedImage, ownedBasic := inventoryIndex(items)
+	type acc struct {
+		name  string
+		needed int
+		image string
+		isBasic bool
+	}
+	order := []string{}
+	byKey := map[string]*acc{}
+	for _, c := range l.Cards {
+		key := c.NameKey
+		if key == "" {
+			key = cardname.Key(c.NameEN)
+		}
+		if a, ok := byKey[key]; ok {
+			a.needed += c.Quantity
+			if a.image == "" {
+				a.image = c.ImageSmall
+			}
+			continue
+		}
+		order = append(order, key)
+		byKey[key] = &acc{name: c.NameEN, needed: c.Quantity, image: c.ImageSmall, isBasic: IsBasic(c.NameEN, "")}
+	}
+	rows := []Row{}
+	for _, key := range order {
+		a := byKey[key]
+		ownedQty := owned[key]
+		missing := a.needed - ownedQty
+		if missing < 0 {
+			missing = 0
+		}
+		img := a.image
+		if img == "" {
+			img = ownedImage[key]
+		}
+		rows = append(rows, Row{
+			NameKey:        key,
+			NameEN:         a.name,
+			Needed:         a.needed,
+			Owned:          ownedQty,
+			Missing:        missing,
+			ImageSmall:     img,
+			IsBasicOrToken: a.isBasic || ownedBasic[key],
+		})
+	}
+	return rows
+}

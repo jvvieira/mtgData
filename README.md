@@ -29,6 +29,11 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | PATCH/DELETE | `/api/decks/{id}/cards/{cardId}` | edita/remove carta do deck |
 | GET | `/api/decks/{id}/want` | want do deck (`includeBasics=true` inclui básicos/tokens) |
 | GET | `/api/want` | want geral consolidada (pools exclusive/shared) |
+| GET/POST | `/api/wishlists` | lista/cria wish lists |
+| GET/PATCH/DELETE | `/api/wishlists/{id}` | lê/edita/remove wish list |
+| POST | `/api/wishlists/{id}/cards` | adiciona carta à wish list |
+| PATCH/DELETE | `/api/wishlists/{id}/cards/{cardId}` | edita/remove carta da wish list |
+| GET | `/api/wishlists/{id}/want` | want da wish list (básicos/tokens sempre contam) |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
