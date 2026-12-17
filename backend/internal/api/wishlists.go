@@ -174,6 +174,7 @@ func (h *Handlers) addWishCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, card)
+	h.triggerWishResolution()
 }
 
 func (h *Handlers) patchWishCard(w http.ResponseWriter, r *http.Request) {

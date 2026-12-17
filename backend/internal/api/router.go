@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/enrich"
+	"jvvieira-mtgdata/internal/scryfall"
 	"jvvieira-mtgdata/internal/store"
 )
 
@@ -13,6 +15,8 @@ type Handlers struct {
 	Items     *store.File[domain.InventoryItem]
 	Decks     *store.File[domain.Deck]
 	WishLists *store.File[domain.WishList]
+	Scryfall  scryfall.Client
+	Enrich    *enrich.Service
 }
 
 // NewRouter builds the HTTP router for the API.
@@ -46,5 +50,6 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("PATCH /api/wishlists/{id}/cards/{cardId}", h.patchWishCard)
 	mux.HandleFunc("DELETE /api/wishlists/{id}/cards/{cardId}", h.deleteWishCard)
 	mux.HandleFunc("GET /api/wishlists/{id}/want", h.getWishListWant)
+	mux.HandleFunc("POST /api/enrichment", h.runEnrichment)
 	return mux
 }

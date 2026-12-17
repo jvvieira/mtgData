@@ -34,10 +34,15 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | POST | `/api/wishlists/{id}/cards` | adiciona carta à wish list |
 | PATCH/DELETE | `/api/wishlists/{id}/cards/{cardId}` | edita/remove carta da wish list |
 | GET | `/api/wishlists/{id}/want` | want da wish list (básicos/tokens sempre contam) |
+| POST | `/api/enrichment` | enriquece inventário/decks/wish lists via Scryfall (contagens) |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
 sem `?cascade=true` responde `409`.
+
+Enriquecimento: o import de CSV, a criação/edição de deck (texto) e a inclusão
+em wish list disparam resolução em segundo plano; `POST /api/enrichment` força a
+execução e retorna contagens. O cache Scryfall persiste em `data/scryfall_cache.json`.
 
 ## Como rodar
 
@@ -81,7 +86,9 @@ backend/internal/api/      router e handlers HTTP
 backend/internal/cardname/ normalização de nomes de cartas (chave de comparação)
 backend/internal/decklist/ parser de listas de deck em texto
 backend/internal/domain/   modelos de domínio
+backend/internal/enrich/   enriquecimento Scryfall (inventário/decks/wish lists)
 backend/internal/importer/ parser do CSV Delver Lens/LigaMagic
+backend/internal/scryfall/ cliente Scryfall + cache persistente
 backend/internal/store/    persistência JSON com escrita atômica
 scripts/smoke-backend.sh   verificação de ponta a ponta do backend
 docker-compose.yml         orquestração dos serviços
