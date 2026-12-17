@@ -58,22 +58,7 @@ func IsToken(typeLine, setName string) bool {
 }
 
 func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []Row {
-	owned := map[string]int{}
-	ownedImage := map[string]string{}
-	ownedBasic := map[string]bool{}
-	for _, it := range items {
-		key := it.NameKey
-		if key == "" {
-			key = cardname.Key(it.NameEn)
-		}
-		owned[key] += it.Quantity
-		if ownedImage[key] == "" && it.ImageSmall != "" {
-			ownedImage[key] = it.ImageSmall
-		}
-		if IsBasic(it.NameEn, it.TypeLine) || IsToken(it.TypeLine, it.SetNameEn) {
-			ownedBasic[key] = true
-		}
-	}
+	owned, ownedImage, ownedBasic := inventoryIndex(items)
 
 	type acc struct {
 		name    string
@@ -88,7 +73,7 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 		if key == "" {
 			key = cardname.Key(c.NameEN)
 		}
-		basicOrToken := IsBasic(c.NameEN, "") // deck cards don't carry type line
+		basicOrToken := IsBasic(c.NameEN, "")
 		if a, ok := byKey[key]; ok {
 			a.needed += c.Quantity
 			if a.image == "" {
@@ -103,11 +88,7 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 	rows := []Row{}
 	for _, key := range order {
 		a := byKey[key]
-		isBasicOrToken := a.isBasic || ownedBasic[key] || IsToken("", "")
-		// also mark as basic/token if inventory says so (enriched items)
-		if !isBasicOrToken {
-			isBasicOrToken = ownedBasic[key]
-		}
+		isBasicOrToken := a.isBasic || ownedBasic[key]
 		if isBasicOrToken && !includeBasics {
 			continue
 		}
@@ -127,8 +108,134 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 			Owned:          ownedQty,
 			Missing:        missing,
 			ImageSmall:     img,
-			IsBasicOrToken: a.isBasic || ownedBasic[key],
+			IsBasicOrToken: isBasicOrToken,
+			Decks:          []DeckRef{{ID: d.ID, Name: d.Name, Pool: d.Pool}},
 		})
 	}
 	return rows
 }
+
+func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bool) []Row {
+	owned, ownedImage, ownedBasic := inventoryIndex(items)
+
+	type acc struct {
+		name      string
+		exclusive int
+		sharedMax int
+		isBasic   bool
+		image     string
+		decks     []DeckRef
+		seenDeck  map[string]bool
+	}
+	order := []string{}
+	byKey := map[string]*acc{}
+
+	for _, d := range decks {
+		// aggregate per deck first so duplicate lines don't inflate shared max incorrectly
+		perDeck := map[string]int{}
+		perDeckName := map[string]string{}
+		perDeckImage := map[string]string{}
+		perDeckBasic := map[string]bool{}
+		perDeckOrder := []string{}
+		for _, c := range d.Cards {
+			key := c.NameKey
+			if key == "" {
+				key = cardname.Key(c.NameEN)
+			}
+			if _, ok := perDeck[key]; !ok {
+				perDeckOrder = append(perDeckOrder, key)
+				perDeckName[key] = c.NameEN
+				perDeckImage[key] = c.ImageSmall
+				perDeckBasic[key] = IsBasic(c.NameEN, "")
+			}
+			perDeck[key] += c.Quantity
+			if perDeckImage[key] == "" {
+				perDeckImage[key] = c.ImageSmall
+			}
+		}
+		for _, key := range perDeckOrder {
+			a, ok := byKey[key]
+			if !ok {
+				a = &acc{name: perDeckName[key], image: perDeckImage[key], isBasic: perDeckBasic[key], seenDeck: map[string]bool{}}
+				byKey[key] = a
+				order = append(order, key)
+			}
+			if a.name == "" {
+				a.name = perDeckName[key]
+			}
+			if a.image == "" {
+				a.image = perDeckImage[key]
+			}
+			if perDeckBasic[key] {
+				a.isBasic = true
+			}
+			qty := perDeck[key]
+			switch d.Pool {
+			case "shared":
+				if qty > a.sharedMax {
+					a.sharedMax = qty
+				}
+			default: // exclusive
+				a.exclusive += qty
+			}
+			if !a.seenDeck[d.ID] {
+				a.decks = append(a.decks, DeckRef{ID: d.ID, Name: d.Name, Pool: d.Pool})
+				a.seenDeck[d.ID] = true
+			}
+		}
+	}
+
+	rows := []Row{}
+	for _, key := range order {
+		a := byKey[key]
+		needed := a.exclusive + a.sharedMax
+		if needed == 0 {
+			continue
+		}
+		isBasicOrToken := a.isBasic || ownedBasic[key]
+		if isBasicOrToken && !includeBasics {
+			continue
+		}
+		ownedQty := owned[key]
+		missing := needed - ownedQty
+		if missing < 0 {
+			missing = 0
+		}
+		img := a.image
+		if img == "" {
+			img = ownedImage[key]
+		}
+		rows = append(rows, Row{
+			NameKey:        key,
+			NameEN:         a.name,
+			Needed:         needed,
+			Owned:          ownedQty,
+			Missing:        missing,
+			ImageSmall:     img,
+			IsBasicOrToken: isBasicOrToken,
+			Decks:          a.decks,
+		})
+	}
+	return rows
+}
+
+func inventoryIndex(items []domain.InventoryItem) (owned map[string]int, ownedImage map[string]string, ownedBasic map[string]bool) {
+	owned = map[string]int{}
+	ownedImage = map[string]string{}
+	ownedBasic = map[string]bool{}
+	for _, it := range items {
+		key := it.NameKey
+		if key == "" {
+			key = cardname.Key(it.NameEn)
+		}
+		owned[key] += it.Quantity
+		if ownedImage[key] == "" && it.ImageSmall != "" {
+			ownedImage[key] = it.ImageSmall
+		}
+		if IsBasic(it.NameEn, it.TypeLine) || IsToken(it.TypeLine, it.SetNameEn) {
+			ownedBasic[key] = true
+		}
+	}
+	return owned, ownedImage, ownedBasic
+}
+
