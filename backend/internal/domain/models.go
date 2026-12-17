@@ -55,3 +55,20 @@ type Deck struct {
 	CreatedAt string     `json:"createdAt"`
 	Cards     []DeckCard `json:"cards"`
 }
+
+// WishCard is a card entry in a wish list.
+type WishCard struct {
+	ID         string `json:"id"`
+	NameEN     string `json:"nameEn"`
+	NameKey    string `json:"nameKey"`
+	Quantity   int    `json:"quantity"`
+	ImageSmall string `json:"imageSmall,omitempty"`
+}
+
+// WishList is a named wish list independent of decks.
+type WishList struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	CreatedAt string     `json:"createdAt"`
+	Cards     []WishCard `json:"cards"`
+}
