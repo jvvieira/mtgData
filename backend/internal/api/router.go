@@ -52,5 +52,9 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("GET /api/wishlists/{id}/want", h.getWishListWant)
 	mux.HandleFunc("POST /api/enrichment", h.runEnrichment)
 	mux.HandleFunc("GET /api/inventory", h.listInventory)
+	mux.HandleFunc("GET /api/cards/search", h.searchCards)
+	mux.HandleFunc("POST /api/locations/{id}/items", h.addLocationItem)
+	mux.HandleFunc("PATCH /api/items/{id}", h.patchItem)
+	mux.HandleFunc("DELETE /api/items/{id}", h.deleteItem)
 	return mux
 }
