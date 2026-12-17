@@ -10,7 +10,7 @@ de carta e produz a want list.
 
 ## Estado atual
 
-Backend Go com health, CRUD de locais e importação de CSV Delver Lens por local; execução via Docker Compose.
+Backend Go com health, CRUD de locais, importação de CSV por local e CRUD de decks/cartas; execução via Docker Compose.
 O frontend e as demais rotas chegam nas próximas tasks do plano.
 
 ## API
@@ -23,6 +23,10 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | PATCH | `/api/locations/{id}` | renomeia/edita local |
 | DELETE | `/api/locations/{id}` | exclui local; `?cascade=true` remove descendentes e itens |
 | POST | `/api/locations/{id}/import` | importa CSV Delver Lens (multipart `file`) para o local |
+| GET/POST | `/api/decks` | lista/cria decks (`name`, `pool` exclusive|shared, `text?`) |
+| GET/PATCH/DELETE | `/api/decks/{id}` | lê/edita/remove deck (`text` no PATCH substitui a lista) |
+| POST | `/api/decks/{id}/cards` | adiciona carta ao deck |
+| PATCH/DELETE | `/api/decks/{id}/cards/{cardId}` | edita/remove carta do deck |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)

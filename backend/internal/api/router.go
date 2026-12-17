@@ -11,6 +11,7 @@ import (
 type Handlers struct {
 	Locations *store.File[domain.Location]
 	Items     *store.File[domain.InventoryItem]
+	Decks     *store.File[domain.Deck]
 }
 
 // NewRouter builds the HTTP router for the API.
@@ -25,5 +26,13 @@ func NewRouter(h *Handlers) http.Handler {
 	mux.HandleFunc("PATCH /api/locations/{id}", h.patchLocation)
 	mux.HandleFunc("DELETE /api/locations/{id}", h.deleteLocation)
 	mux.HandleFunc("POST /api/locations/{id}/import", h.importLocationCSV)
+	mux.HandleFunc("GET /api/decks", h.listDecks)
+	mux.HandleFunc("POST /api/decks", h.createDeck)
+	mux.HandleFunc("GET /api/decks/{id}", h.getDeck)
+	mux.HandleFunc("PATCH /api/decks/{id}", h.patchDeck)
+	mux.HandleFunc("DELETE /api/decks/{id}", h.deleteDeck)
+	mux.HandleFunc("POST /api/decks/{id}/cards", h.addDeckCard)
+	mux.HandleFunc("PATCH /api/decks/{id}/cards/{cardId}", h.patchDeckCard)
+	mux.HandleFunc("DELETE /api/decks/{id}/cards/{cardId}", h.deleteDeckCard)
 	return mux
 }

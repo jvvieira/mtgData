@@ -1,0 +1,137 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+
+	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/store"
+)
+
+type deckTestEnv struct {
+	*testEnv
+	decks *store.File[domain.Deck]
+}
+
+func newDeckTestEnv(t *testing.T) *deckTestEnv {
+	t.Helper()
+	dir := t.TempDir()
+	locations := store.New[domain.Location](filepath.Join(dir, "locations.json"))
+	items := store.New[domain.InventoryItem](filepath.Join(dir, "inventory.json"))
+	decks := store.New[domain.Deck](filepath.Join(dir, "decks.json"))
+	env := &testEnv{
+		router:    NewRouter(&Handlers{Locations: locations, Items: items, Decks: decks}),
+		locations: locations,
+		items:     items,
+	}
+	return &deckTestEnv{testEnv: env, decks: decks}
+}
+
+func (e *deckTestEnv) seedDecks(t *testing.T, decks []domain.Deck) {
+	t.Helper()
+	if err := e.decks.Update(func(existing []domain.Deck) ([]domain.Deck, error) {
+		return append(existing, decks...), nil
+	}); err != nil {
+		t.Fatalf("seed decks: %v", err)
+	}
+}
+
+func TestCreateDeckFromPastedText(t *testing.T) {
+	env := newDeckTestEnv(t)
+
+	body := map[string]any{
+		"name": "Atraxa",
+		"pool": "exclusive",
+		"text": "Commander\n1 Atraxa, Praetors' Voice (ONE) 195\n\nDeck\n4 Lightning Bolt\n",
+	}
+	rec := env.do(t, http.MethodPost, "/api/decks", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST status = %d, want %d (body %s)", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	created := decodeBody[domain.Deck](t, rec)
+	if created.ID == "" {
+		t.Error("created ID is empty")
+	}
+	if created.Name != "Atraxa" || created.Pool != "exclusive" {
+		t.Errorf("created deck = %+v, want name Atraxa pool exclusive", created)
+	}
+	if created.CreatedAt == "" {
+		t.Error("CreatedAt is empty")
+	}
+	if len(created.Cards) != 2 {
+		t.Fatalf("len(Cards) = %d, want 2 (%+v)", len(created.Cards), created.Cards)
+	}
+	if created.Cards[0].NameEN != "Atraxa, Praetors' Voice" || created.Cards[0].Section != "commander" {
+		t.Errorf("card[0] = %+v", created.Cards[0])
+	}
+	if created.Cards[1].NameEN != "Lightning Bolt" || created.Cards[1].Quantity != 4 || created.Cards[1].Section != "mainboard" {
+		t.Errorf("card[1] = %+v", created.Cards[1])
+	}
+
+	rec = env.do(t, http.MethodGet, "/api/decks/"+created.ID, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	got := decodeBody[domain.Deck](t, rec)
+	if got.ID != created.ID || len(got.Cards) != 2 {
+		t.Errorf("GET deck = %+v", got)
+	}
+}
+
+func TestCreateDeckRejectsInvalidPool(t *testing.T) {
+	env := newDeckTestEnv(t)
+	rec := env.do(t, http.MethodPost, "/api/decks", map[string]any{"name": "X", "pool": "nope"})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d (body %s)", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+}
+
+func TestAddEditRemoveDeckCard(t *testing.T) {
+	env := newDeckTestEnv(t)
+	env.seedDecks(t, []domain.Deck{{ID: "d1", Name: "D", Pool: "shared", Cards: []domain.DeckCard{}}})
+
+	rec := env.do(t, http.MethodPost, "/api/decks/d1/cards", map[string]any{"nameEn": "Lightning Bolt", "quantity": 2, "section": "mainboard"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST card status = %d, want %d (body %s)", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	added := decodeBody[domain.DeckCard](t, rec)
+	if added.ID == "" || added.NameEN != "Lightning Bolt" || added.Quantity != 2 {
+		t.Fatalf("added = %+v", added)
+	}
+
+	rec = env.do(t, http.MethodPatch, "/api/decks/d1/cards/"+added.ID, map[string]any{"quantity": 3})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH card status = %d, want %d (body %s)", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	patched := decodeBody[domain.DeckCard](t, rec)
+	if patched.Quantity != 3 {
+		t.Errorf("patched qty = %d, want 3", patched.Quantity)
+	}
+
+	rec = env.do(t, http.MethodDelete, "/api/decks/d1/cards/"+added.ID, nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE card status = %d, want %d", rec.Code, http.StatusNoContent)
+	}
+
+	rec = env.do(t, http.MethodGet, "/api/decks/d1", nil)
+	got := decodeBody[domain.Deck](t, rec)
+	if len(got.Cards) != 0 {
+		t.Errorf("cards after delete = %+v, want empty", got.Cards)
+	}
+}
+
+func TestDeckNotFound(t *testing.T) {
+	env := newDeckTestEnv(t)
+
+	rec := env.do(t, http.MethodGet, "/api/decks/missing", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET missing deck status = %d, want 404", rec.Code)
+	}
+	rec = env.do(t, http.MethodPost, "/api/decks/missing/cards", map[string]any{"nameEn": "Bolt", "quantity": 1, "section": "mainboard"})
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("POST card missing deck status = %d, want 404", rec.Code)
+	}
+	_ = httptest.NewRecorder()
+}
