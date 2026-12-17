@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -134,4 +135,45 @@ func TestDeckNotFound(t *testing.T) {
 		t.Errorf("POST card missing deck status = %d, want 404", rec.Code)
 	}
 	_ = httptest.NewRecorder()
+}
+
+func decodeBodyInto[T any](t *testing.T, rec *httptest.ResponseRecorder, dst *T) {
+	t.Helper()
+	if err := json.NewDecoder(rec.Body).Decode(dst); err != nil {
+		t.Fatalf("decode response body: %v", err)
+	}
+}
+
+func TestDeckWantReturnsRowsAnd404(t *testing.T) {
+	env := newDeckTestEnv(t)
+	env.seedDecks(t, []domain.Deck{{ID: "d1", Name: "D", Pool: "exclusive", Cards: []domain.DeckCard{
+		{NameEN: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 2, Section: "mainboard"},
+	}}})
+	env.seed(t, nil, []domain.InventoryItem{{ID: "i1", LocationID: "l1", NameEn: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 1}})
+
+	rec := env.do(t, http.MethodGet, "/api/decks/d1/want?includeBasics=false", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Rows []struct {
+			NameEN  string `json:"nameEn"`
+			Needed  int    `json:"needed"`
+			Owned   int    `json:"owned"`
+			Missing int    `json:"missing"`
+		} `json:"rows"`
+	}
+	decodeBodyInto(t, rec, &body)
+	if len(body.Rows) != 1 {
+		t.Fatalf("rows = %+v", body.Rows)
+	}
+	r := body.Rows[0]
+	if r.NameEN != "Lightning Bolt" || r.Needed != 2 || r.Owned != 1 || r.Missing != 1 {
+		t.Fatalf("row = %+v, want tenho 1 de 2 (missing 1)", r)
+	}
+
+	rec = env.do(t, http.MethodGet, "/api/decks/missing/want", nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing deck status = %d, want 404", rec.Code)
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"jvvieira-mtgdata/internal/cardname"
 	"jvvieira-mtgdata/internal/decklist"
 	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/want"
 )
 
 var errDeckNotFound = errors.New("deck not found")
@@ -334,6 +335,26 @@ func (h *Handlers) deleteDeckCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handlers) getDeckWant(w http.ResponseWriter, r *http.Request) {
+	deck, err := h.findDeck(r.PathValue("id"))
+	if errors.Is(err, errDeckNotFound) {
+		writeError(w, http.StatusNotFound, "deck not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read deck")
+		return
+	}
+	items, err := h.Items.Read()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read inventory")
+		return
+	}
+	includeBasics := r.URL.Query().Get("includeBasics") == "true"
+	rows := want.ForDeck(deck, items, includeBasics)
+	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
 }
 
 func (h *Handlers) findDeck(id string) (domain.Deck, error) {
