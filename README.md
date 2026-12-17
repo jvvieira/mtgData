@@ -35,6 +35,7 @@ O frontend e as demais rotas chegam nas próximas tasks do plano.
 | PATCH/DELETE | `/api/wishlists/{id}/cards/{cardId}` | edita/remove carta da wish list |
 | GET | `/api/wishlists/{id}/want` | want da wish list (básicos/tokens sempre contam) |
 | POST | `/api/enrichment` | enriquece inventário/decks/wish lists via Scryfall (contagens) |
+| GET | `/api/inventory` | busca/filtro/ordem/paginação do inventário (`q,color,set,minQty,maxQty,minCmc,maxCmc,sort,dir,page,pageSize`) |
 
 Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
 quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
