@@ -20,6 +20,7 @@ func main() {
 	h := &api.Handlers{
 		Locations: store.New[domain.Location](filepath.Join(dataDir, "locations.json")),
 		Items:     store.New[domain.InventoryItem](filepath.Join(dataDir, "inventory.json")),
+		Decks:     store.New[domain.Deck](filepath.Join(dataDir, "decks.json")),
 	}
 	log.Printf("mtgdata listening on :8080 (data dir %s)", dataDir)
 	log.Fatal(http.ListenAndServe(":8080", api.NewRouter(h)))

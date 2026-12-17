@@ -46,3 +46,12 @@ type DeckCard struct {
 	Section    string `json:"section"`
 	ImageSmall string `json:"imageSmall,omitempty"`
 }
+
+// Deck is a named deck list with a demand pool type.
+type Deck struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Pool      string     `json:"pool"`
+	CreatedAt string     `json:"createdAt"`
+	Cards     []DeckCard `json:"cards"`
+}
