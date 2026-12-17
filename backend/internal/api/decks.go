@@ -85,6 +85,7 @@ func (h *Handlers) createDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, deck)
+	h.triggerDeckResolution()
 }
 
 func (h *Handlers) getDeck(w http.ResponseWriter, r *http.Request) {
@@ -158,6 +159,9 @@ func (h *Handlers) patchDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
+	if patch.Text != nil {
+		h.triggerDeckResolution()
+	}
 }
 
 func (h *Handlers) deleteDeck(w http.ResponseWriter, r *http.Request) {

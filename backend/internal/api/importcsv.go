@@ -77,4 +77,5 @@ func (h *Handlers) importLocationCSV(w http.ResponseWriter, r *http.Request) {
 		Warnings: warnings,
 		Pending:  pending,
 	})
+	h.triggerInventoryEnrichment()
 }
