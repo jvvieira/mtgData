@@ -10,8 +10,7 @@ de carta e produz a want list.
 
 ## Estado atual
 
-Backend Go com health, CRUD de locais, importação de CSV por local e CRUD de decks/cartas; execução via Docker Compose.
-O frontend e as demais rotas chegam nas próximas tasks do plano.
+Backend Go (inventário/locais/import, decks/want, wish lists, Scryfall+enrichment, busca/filtro/paginação, itens manuais) e scaffold do frontend Vue (rotas base, cliente API tipado) servidos via Docker Compose (`frontend` em `:8080`, proxy `/api` para backend).
 
 ## API
 
@@ -57,10 +56,11 @@ Pré-requisitos: Docker e Docker Compose.
 docker compose up --build
 ```
 
-O backend sobe em `http://localhost:8081` (porta interna `8080`).
+- Frontend (SPA): `http://localhost:8080`
+- Backend (API direta): `http://localhost:8081` (porta interna `8080`)
 
 ```bash
-curl http://localhost:8081/api/health
+curl http://localhost:8080/api/health
 # {"status":"ok"}
 ```
 
@@ -72,7 +72,9 @@ JSON (`locations.json`, `inventory.json`).
 
 ```bash
 cd backend && go test ./...
+cd frontend && npm test -- --run
 ./scripts/smoke-backend.sh
+./scripts/smoke-full.sh
 ```
 
 O smoke test sobe o backend com Docker Compose, espera o health responder e
@@ -93,9 +95,12 @@ backend/internal/decklist/ parser de listas de deck em texto
 backend/internal/domain/   modelos de domínio
 backend/internal/enrich/   enriquecimento Scryfall (inventário/decks/wish lists)
 backend/internal/importer/ parser do CSV Delver Lens/LigaMagic
+backend/internal/inventory/ busca/filtro/ordem/paginação do inventário
 backend/internal/scryfall/ cliente Scryfall + cache persistente
 backend/internal/store/    persistência JSON com escrita atômica
+frontend/                  SPA Vue 3 + TS (Vite) servida por nginx
 scripts/smoke-backend.sh   verificação de ponta a ponta do backend
+scripts/smoke-full.sh      verificação full-stack (frontend + /api proxy)
 docker-compose.yml         orquestração dos serviços
 ```
 
