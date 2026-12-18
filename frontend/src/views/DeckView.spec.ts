@@ -8,6 +8,7 @@ const addDeckCard = vi.fn();
 const patchDeckCard = vi.fn();
 const deleteDeckCard = vi.fn();
 const searchCards = vi.fn();
+const getDeckWant = vi.fn();
 
 vi.mock("../api/client", () => ({
   api: {
@@ -17,6 +18,7 @@ vi.mock("../api/client", () => ({
     patchDeckCard: (...args: any[]) => patchDeckCard(...args),
     deleteDeckCard: (...args: any[]) => deleteDeckCard(...args),
     searchCards: (...args: any[]) => searchCards(...args),
+    getDeckWant: (...args: any[]) => getDeckWant(...args),
   },
 }));
 
@@ -44,6 +46,8 @@ describe("DeckView", () => {
     patchDeckCard.mockReset();
     deleteDeckCard.mockReset();
     searchCards.mockReset();
+    getDeckWant.mockReset();
+    getDeckWant.mockResolvedValue({ rows: [] });
     getDeck.mockResolvedValue(deck);
     addDeckCard.mockResolvedValue({ id: "c2", nameEn: "Forest", nameKey: "forest", quantity: 1, section: "mainboard" });
     patchDeckCard.mockResolvedValue({ ...deck.cards[0], quantity: 3 });

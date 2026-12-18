@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api, type Deck, type DeckCard, type ScryfallCard } from "../api/client";
 import CardThumb from "../components/CardThumb.vue";
+import DeckWantPanel from "./DeckWantPanel.vue";
 
 const route = useRoute();
 const deckId = String(route.params.id);
@@ -209,6 +210,8 @@ onMounted(load);
           </tbody>
         </table>
       </section>
+
+      <DeckWantPanel :deck-id="deckId" />
     </template>
   </div>
 </template>
