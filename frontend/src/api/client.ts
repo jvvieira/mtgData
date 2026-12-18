@@ -53,7 +53,17 @@ export type Deck = {
 
 export type WishCard = { id: string; nameEn: string; nameKey: string; quantity: number; imageSmall?: string };
 export type WishList = { id: string; name: string; createdAt: string; cards: WishCard[] };
-export type WantRow = { nameKey: string; nameEn: string; needed: number; owned: number; missing: number; imageSmall?: string };
+export type WantDeckRef = { id: string; name: string; pool: string };
+export type WantRow = {
+  nameKey: string;
+  nameEn: string;
+  needed: number;
+  owned: number;
+  missing: number;
+  imageSmall?: string;
+  isBasicOrToken: boolean;
+  decks?: WantDeckRef[];
+};
 export type ScryfallCard = {
   id: string; name: string; set: string; collectorNumber: string; cmc: number; colors: string[];
   rarity: string; typeLine: string; imageThumb: string; imageGrid: string;

@@ -10,7 +10,7 @@ de carta e produz a want list.
 
 ## Estado atual
 
-Backend Go (inventário/locais/import, decks/want, wish lists, Scryfall+enrichment, busca/filtro/paginação, itens manuais) e frontend Vue (rotas base, cliente API tipado, inventário, locais/import CSV e decks) servidos via Docker Compose (`frontend` em `:8080`, proxy `/api` para backend).
+Backend Go (inventário/locais/import, decks/want, wish lists, Scryfall+enrichment, busca/filtro/paginação, itens manuais) e frontend Vue (rotas base, cliente API tipado, inventário, locais/import CSV, decks e want) servidos via Docker Compose (`frontend` em `:8080`, proxy `/api` para backend).
 
 ## API
 
