@@ -93,6 +93,12 @@ export const api = {
   createLocation(body: { name: string; type?: string; parentId?: string }) {
     return request<Location>("/api/locations", { method: "POST", body: JSON.stringify(body) });
   },
+  updateLocation(id: string, body: { name?: string; type?: string; parentId?: string; order?: number }) {
+    return request<Location>(`/api/locations/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+  },
+  deleteLocation(id: string, cascade = false) {
+    return request<void>(`/api/locations/${id}${qs({ cascade: cascade ? "true" : undefined })}`, { method: "DELETE" });
+  },
   async importCollection(locationId: string, file: File) {
     const fd = new FormData();
     fd.append("file", file);
