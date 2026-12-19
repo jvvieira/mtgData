@@ -8,45 +8,22 @@ A coleção entra por um export CSV do Delver Lens (padrão LigaMagic) e os deck
 por texto colado (Moxfield, MTGGoldfish, MTGTop8). O app cruza os dois por nome
 de carta e produz a want list.
 
-## Estado atual
+## O que faz
 
-Backend Go (inventário/locais/import, decks/want, wish lists, Scryfall+enrichment, busca/filtro/paginação, itens manuais) e frontend Vue (rotas base, cliente API tipado, inventário, locais/import CSV, decks, want e wish lists) servidos via Docker Compose (`frontend` em `:8080`, proxy `/api` para backend).
+- Inventário por locais (caixas/pastas) com contagens (soma de quantidades, inclui descendentes).
+- Importação de CSV Delver Lens por local; adição/edição/remoção de itens manuais.
+- Busca/filtro/ordenação/paginação do inventário e imagens (Scryfall, cache local).
+- Decks por texto colado (nome/pool exclusivo|compartilhado) e edição manual de cartas.
+- Want por deck e want geral consolidada (decks exclusivos somam, compartilhados contam pelo máximo).
+- Wish lists nomeadas com progresso "tenho/falta".
 
-## API
+## Regras de negócio
 
-| Método | Rota | Função |
-|---|---|---|
-| GET | `/api/health` | health check |
-| GET | `/api/locations` | lista locais com `directCount` e `totalCount` (inclui descendentes) |
-| POST | `/api/locations` | cria local (`name` obrigatório; `type` padrão `outro`) |
-| PATCH | `/api/locations/{id}` | renomeia/edita local |
-| DELETE | `/api/locations/{id}` | exclui local; `?cascade=true` remove descendentes e itens |
-| POST | `/api/locations/{id}/import` | importa CSV Delver Lens (multipart `file`) para o local |
-| GET/POST | `/api/decks` | lista/cria decks (`name`, `pool` exclusive|shared, `text?`) |
-| GET/PATCH/DELETE | `/api/decks/{id}` | lê/edita/remove deck (`text` no PATCH substitui a lista) |
-| POST | `/api/decks/{id}/cards` | adiciona carta ao deck |
-| PATCH/DELETE | `/api/decks/{id}/cards/{cardId}` | edita/remove carta do deck |
-| GET | `/api/decks/{id}/want` | want do deck (`includeBasics=true` inclui básicos/tokens) |
-| GET | `/api/want` | want geral consolidada (pools exclusive/shared) |
-| GET/POST | `/api/wishlists` | lista/cria wish lists |
-| GET/PATCH/DELETE | `/api/wishlists/{id}` | lê/edita/remove wish list |
-| POST | `/api/wishlists/{id}/cards` | adiciona carta à wish list |
-| PATCH/DELETE | `/api/wishlists/{id}/cards/{cardId}` | edita/remove carta da wish list |
-| GET | `/api/wishlists/{id}/want` | want da wish list (básicos/tokens sempre contam) |
-| POST | `/api/enrichment` | enriquece inventário/decks/wish lists via Scryfall (contagens) |
-| GET | `/api/inventory` | busca/filtro/ordem/paginação do inventário (`q,color,set,minQty,maxQty,minCmc,maxCmc,sort,dir,page,pageSize`) |
-| GET | `/api/cards/search?q=` | busca cartas no Scryfall |
-| POST | `/api/locations/{id}/items` | adiciona item manual (enriquecido por set+número) |
-| PATCH | `/api/items/{id}` | edita item manual (qty/local/condição/idioma) |
-| DELETE | `/api/items/{id}` | remove item manual (importado retorna `409`) |
-
-Regras de locais: a hierarquia é opcional (`parentId`); as contagens somam
-quantidades de cartas; excluir um local com cartas (nele ou nos descendentes)
-sem `?cascade=true` responde `409`.
-
-Enriquecimento: o import de CSV, a criação/edição de deck (texto) e a inclusão
-em wish list disparam resolução em segundo plano; `POST /api/enrichment` força a
-execução e retorna contagens. O cache Scryfall persiste em `data/scryfall_cache.json`.
+- **Nome da carta**: comparação normalizada (caixa, acentos, espaços); carta dupla usa a face da esquerda (`A // B` → `A`).
+- **Pool de deck**: `exclusive` soma a demanda entre decks; `shared` usa o máximo entre decks compartilhados. Want geral = soma(exclusivos) + max(compartilhados), depois subtrai o que você tem.
+- **Básicos/tokens**: por padrão fora da want de decks/geral; toggle `incluir básicos/tokens` os inclui. Wish list sempre conta básicos/tokens.
+- **Import**: importa para um local; reimportar no mesmo local substitui apenas a coleção daquele local (outros locais permanecem). Linhas inválidas geram warning e não abortam o lote.
+- **Itens manuais**: criados/editados/removidos pela UI/API; itens importados não são editáveis/excluíveis individualmente (reimporte o local).
 
 ## Como rodar
 
@@ -58,51 +35,92 @@ docker compose up --build
 
 - Frontend (SPA): `http://localhost:8080`
 - Backend (API direta): `http://localhost:8081` (porta interna `8080`)
+- Health: `curl http://localhost:8080/api/health` → `{"status":"ok"}`
+
+Os dados persistem em `./data` (montado em `/data` no container).
+
+## Variáveis de ambiente
+
+| Variável | Padrão | Função |
+|---|---|---|
+| `MTGDATA_DIR` | `/data` | Diretório dos JSONs (`locations.json`, `inventory.json`, `decks.json`, `wishlists.json`, `scryfall_cache.json`) |
+
+## Desenvolvimento
+
+Backend (Go 1.22, stdlib `net/http`):
 
 ```bash
-curl http://localhost:8080/api/health
-# {"status":"ok"}
+cd backend && go run ./cmd/server
+cd backend && go test ./...
 ```
 
-Os dados persistem em `./data`, montado em `/data` no container. O diretório é
-configurado por `MTGDATA_DIR` (padrão `/data`); cada entidade vive em um arquivo
-JSON (`locations.json`, `inventory.json`).
+Frontend (Vue 3 + TS + Vite):
 
-### Testes
+```bash
+cd frontend && npm install
+cd frontend && npm run dev
+cd frontend && npm test -- --run
+cd frontend && npm run build
+```
+
+Sem Go no host:
+
+```bash
+docker run --rm -v "$PWD/backend":/src -w /src golang:1.22-alpine go test ./...
+```
+
+## Testes e verificação
 
 ```bash
 cd backend && go test ./...
 cd frontend && npm test -- --run
 ./scripts/smoke-backend.sh
 ./scripts/smoke-full.sh
+./scripts/check-docs.sh
 ```
 
-O smoke test sobe o backend com Docker Compose, espera o health responder e
-derruba os containers ao final. Sem Go instalado no host, os testes podem rodar
-no container:
+## API (resumo)
 
-```bash
-docker run --rm -v "$PWD/backend":/src -w /src golang:1.22-alpine go test ./...
-```
+| Método | Rota | Função |
+|---|---|---|
+| GET | `/api/health` | health check |
+| GET/POST/PATCH/DELETE | `/api/locations...` | locais (árvore, contagens; `?cascade=true` no delete) |
+| POST | `/api/locations/{id}/import` | importa CSV Delver Lens (multipart `file`) |
+| GET | `/api/inventory` | busca/filtro/ordem/paginação |
+| GET | `/api/cards/search?q=` | busca carta no Scryfall |
+| POST | `/api/locations/{id}/items` | adiciona item manual |
+| PATCH/DELETE | `/api/items/{id}` | edita/remove item manual (importado: 409) |
+| GET/POST/PATCH/DELETE | `/api/decks...` | decks e cartas (`text` substitui lista) |
+| GET | `/api/decks/{id}/want` | want do deck (`includeBasics=true`) |
+| GET | `/api/want` | want geral consolidada |
+| GET/POST/PATCH/DELETE | `/api/wishlists...` | wish lists e cartas |
+| GET | `/api/wishlists/{id}/want` | want da wish list |
+| POST | `/api/enrichment` | força enriquecimento Scryfall |
 
 ## Estrutura
 
 ```
-backend/cmd/server/        entrada do servidor HTTP
-backend/internal/api/      router e handlers HTTP
-backend/internal/cardname/ normalização de nomes de cartas (chave de comparação)
-backend/internal/decklist/ parser de listas de deck em texto
-backend/internal/domain/   modelos de domínio
-backend/internal/enrich/   enriquecimento Scryfall (inventário/decks/wish lists)
-backend/internal/importer/ parser do CSV Delver Lens/LigaMagic
-backend/internal/inventory/ busca/filtro/ordem/paginação do inventário
-backend/internal/scryfall/ cliente Scryfall + cache persistente
-backend/internal/store/    persistência JSON com escrita atômica
-frontend/                  SPA Vue 3 + TS (Vite) servida por nginx
-scripts/smoke-backend.sh   verificação de ponta a ponta do backend
-scripts/smoke-full.sh      verificação full-stack (frontend + /api proxy)
-docker-compose.yml         orquestração dos serviços
+backend/cmd/server/         entrada do servidor HTTP
+backend/internal/api/       handlers/rotas
+backend/internal/cardname/  normalização de nomes
+backend/internal/decklist/  parser de decklist texto
+backend/internal/domain/    modelos
+backend/internal/enrich/    enriquecimento Scryfall
+backend/internal/importer/  parser CSV Delver Lens
+backend/internal/inventory/ busca/filtro/paginação
+backend/internal/scryfall/  cliente + cache
+backend/internal/store/     persistência JSON atômica
+backend/internal/want/      cálculo de want
+frontend/                   SPA Vue 3 + TS (nginx)
+scripts/                    smoke/checks
+docker-compose.yml
 ```
+
+## Créditos e dados (Credits)
+
+- Dados e imagens de cartas: [Scryfall](https://scryfall.com) (API). Este projeto não é afiliado à Scryfall.
+- Magic: The Gathering é © Wizards of the Coast. Este é um projeto de fã, não oficial, conforme a Wizards of the Coast Fan Content Policy.
+- CSV de coleção: export do [Delver Lens](https://delverlab.com/).
 
 ## Documentação
 
@@ -110,6 +128,7 @@ docker-compose.yml         orquestração dos serviços
 - Spec da v1: [`docs/superpowers/specs/2026-12-13-mtgdata-design.md`](docs/superpowers/specs/2026-12-13-mtgdata-design.md)
 - Plano de implementação: [`docs/superpowers/plans/2026-12-13-mtgdata.md`](docs/superpowers/plans/2026-12-13-mtgdata.md)
 - Processo de trabalho: [`WORKFLOW.md`](WORKFLOW.md)
+- Acompanhamento: [issue #1 (épico v1)](https://github.com/jvvieira/mtgData/issues/1)
 
 ## Fora de escopo (v1)
 
