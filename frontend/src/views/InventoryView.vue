@@ -163,7 +163,7 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <p class="text-sm font-medium text-green-700">Coleção</p>
         <h2 class="text-3xl font-bold tracking-tight text-slate-900">Inventário</h2>
@@ -186,18 +186,24 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
       </template>
       <div class="space-y-4">
         <div class="grid gap-3 sm:grid-cols-4">
-          <label class="text-sm text-slate-700">Pasta
+          <label class="flex flex-col text-sm text-slate-700">Pasta
             <select v-model="addLocationId" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
               <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.name }}</option>
             </select>
           </label>
-          <label class="text-sm text-slate-700">Qtd <UInput type="number" :min="1" v-model.number="addQty" class="mt-1" /></label>
-          <label class="text-sm text-slate-700">Condição <UInput v-model="addCondition" placeholder="NM" class="mt-1" /></label>
-          <label class="text-sm text-slate-700">Idioma <UInput v-model="addLanguage" placeholder="EN" class="mt-1" /></label>
+          <label class="flex flex-col text-sm text-slate-700">Qtd
+            <UInput data-testid="add-qty" type="number" :min="1" v-model.number="addQty" class="mt-1 w-full" />
+          </label>
+          <label class="flex flex-col text-sm text-slate-700">Condição
+            <UInput data-testid="add-condition" v-model="addCondition" placeholder="NM" class="mt-1 w-full" />
+          </label>
+          <label class="flex flex-col text-sm text-slate-700">Idioma
+            <UInput data-testid="add-language" v-model="addLanguage" placeholder="EN" class="mt-1 w-full" />
+          </label>
         </div>
         <div class="flex flex-wrap items-end gap-3">
-          <label class="min-w-[260px] flex-1 text-sm text-slate-700">Buscar carta (Scryfall)
-            <UInput v-model="searchQ" data-testid="manual-search" placeholder="nome..." class="mt-1" />
+          <label class="flex min-w-[260px] flex-1 flex-col text-sm text-slate-700">Buscar carta (Scryfall)
+            <UInput v-model="searchQ" data-testid="manual-search" placeholder="nome..." class="mt-1 w-full" />
           </label>
           <UButton color="neutral" variant="soft" @click="doSearchCards">Buscar</UButton>
         </div>

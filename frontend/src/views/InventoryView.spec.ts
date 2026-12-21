@@ -121,4 +121,18 @@ describe("InventoryView", () => {
     expect(last.sort).toBe("name");
     expect(last.dir).toBe("asc");
   });
+
+  it("stretches manual-add inputs to their label columns", async () => {
+    const w = mount(InventoryView);
+    await flushPromises();
+    const toggle = w.findAll("button").find((b) => b.text().includes("Adicionar manual"));
+    expect(toggle).toBeTruthy();
+    await toggle!.trigger("click");
+
+    for (const testId of ["add-qty", "add-condition", "add-language", "manual-search"]) {
+      const input = w.find(`[data-testid="${testId}"]`);
+      expect(input.exists()).toBe(true);
+      expect(input.element.parentElement?.className || "").toContain("w-full");
+    }
+  });
 });
