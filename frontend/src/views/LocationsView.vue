@@ -112,6 +112,7 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div>
+      <RouterLink to="/" class="mb-2 inline-block text-sm font-medium text-green-700 hover:text-green-800">← Voltar para Inventário</RouterLink>
       <p class="text-sm font-medium text-green-700">Coleção</p>
       <h2 class="text-3xl font-bold tracking-tight text-slate-900">Pastas</h2>
       <p class="mt-1 text-sm text-slate-500">Organize a coleção em pastas/caixas. Cada pasta é independente (sem subpastas).</p>
