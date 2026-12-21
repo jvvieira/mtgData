@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["vitest/globals"]
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "src/**/*.spec.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "src/**/*.spec.ts", "auto-imports.d.ts", "components.d.ts"]
 }

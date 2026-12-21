@@ -36,7 +36,7 @@ describe("LocationsView", () => {
     importCollection.mockResolvedValue({ imported: 10, warnings: ["line 3: bad"], pending: 10 });
   });
 
-  it("renders the location tree", async () => {
+  it("renders the folders list", async () => {
     const w = mount(LocationsView);
     await flushPromises();
     expect(listLocations).toHaveBeenCalled();

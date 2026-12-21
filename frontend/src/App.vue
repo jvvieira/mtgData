@@ -1,29 +1,45 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+
+const route = useRoute();
+const links = [
+  { label: "Inventário", to: "/" },
+  { label: "Decks", to: "/decks" },
+  { label: "Want Lists", to: "/wishlists" },
+];
+
+function isActive(to: string) {
+  if (to === "/") return route.path === "/";
+  return route.path === to || route.path.startsWith(to + "/");
+}
+</script>
 
 <template>
-  <div class="app">
-    <header class="top">
-      <h1>mtgData</h1>
-      <nav class="nav">
-        <RouterLink to="/">Inventário</RouterLink>
-        <RouterLink to="/locations">Locais</RouterLink>
-        <RouterLink to="/decks">Decks</RouterLink>
-        <RouterLink to="/want">Want list</RouterLink>
-        <RouterLink to="/wishlists">Wish lists</RouterLink>
-      </nav>
-    </header>
-    <main class="main">
-      <RouterView />
-    </main>
-  </div>
+  <UApp>
+    <div class="min-h-screen bg-slate-50 text-slate-900">
+      <header class="border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-4">
+          <RouterLink to="/" class="flex items-center gap-3 no-underline">
+            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-green-600 text-sm font-extrabold text-white shadow-sm">M</div>
+            <span class="text-lg font-bold tracking-tight text-slate-900">mtgData</span>
+          </RouterLink>
+          <nav class="flex items-center gap-1">
+            <RouterLink
+              v-for="l in links"
+              :key="l.to"
+              :to="l.to"
+              class="rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+              :class="isActive(l.to) ? 'bg-green-50 text-green-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+            >
+              {{ l.label }}
+            </RouterLink>
+          </nav>
+        </div>
+      </header>
+      <main class="mx-auto max-w-7xl px-6 py-8">
+        <RouterView />
+      </main>
+    </div>
+  </UApp>
 </template>
-
-<style>
-body { margin: 0; font-family: system-ui, sans-serif; background: #f6f5f2; color: #1f1f1f; }
-.top { padding: 16px 24px; background: #1f3a2e; color: #fff; }
-.top h1 { margin: 0 0 8px; font-size: 20px; }
-.nav { display: flex; gap: 16px; flex-wrap: wrap; }
-.nav a { color: #d7efe3; text-decoration: none; }
-.nav a.router-link-active { color: #fff; font-weight: 700; text-decoration: underline; }
-.main { padding: 24px; }
-</style>

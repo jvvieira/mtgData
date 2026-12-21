@@ -40,11 +40,12 @@ func (h *Handlers) listInventory(w http.ResponseWriter, r *http.Request) {
 func parseInventoryParams(r *http.Request) (inventory.Params, error) {
 	q := r.URL.Query()
 	p := inventory.Params{
-		Q:        q.Get("q"),
-		Sort:     q.Get("sort"),
-		Dir:      q.Get("dir"),
-		Page:     1,
-		PageSize: 50,
+		Q:          q.Get("q"),
+		LocationID: q.Get("locationId"),
+		Sort:       q.Get("sort"),
+		Dir:        q.Get("dir"),
+		Page:       1,
+		PageSize:   50,
 	}
 	if c := q["color"]; len(c) > 0 {
 		p.Colors = splitCSVParams(c)

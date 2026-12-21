@@ -68,3 +68,38 @@ func TestGetInventoryInvalidSortReturns400(t *testing.T) {
 		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
 	}
 }
+
+func TestGetInventoryFiltersByLocationID(t *testing.T) {
+	dir := t.TempDir()
+	items := store.New[domain.InventoryItem](filepath.Join(dir, "inventory.json"))
+	locs := store.New[domain.Location](filepath.Join(dir, "locations.json"))
+	decks := store.New[domain.Deck](filepath.Join(dir, "decks.json"))
+	wishes := store.New[domain.WishList](filepath.Join(dir, "wishlists.json"))
+	_ = locs.Update(func([]domain.Location) ([]domain.Location, error) {
+		return []domain.Location{{ID: "l1", Name: "A"}, {ID: "l2", Name: "B"}}, nil
+	})
+	_ = items.Update(func([]domain.InventoryItem) ([]domain.InventoryItem, error) {
+		return []domain.InventoryItem{
+			{ID: "1", LocationID: "l1", NameEn: "Plains", NameKey: "plains", SetCode: "lea", Quantity: 1},
+			{ID: "2", LocationID: "l2", NameEn: "Island", NameKey: "island", SetCode: "lea", Quantity: 1},
+		}, nil
+	})
+	r := NewRouter(&Handlers{Locations: locs, Items: items, Decks: decks, WishLists: wishes})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/inventory?locationId=l1", nil)
+	res := httptest.NewRecorder()
+	r.ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", res.Code, res.Body.String())
+	}
+	var body struct {
+		Items []domain.InventoryItem `json:"items"`
+		Total int                    `json:"total"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatalf("json: %v", err)
+	}
+	if body.Total != 1 || len(body.Items) != 1 || body.Items[0].LocationID != "l1" {
+		t.Fatalf("body=%+v", body)
+	}
+}

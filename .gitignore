@@ -3,3 +3,8 @@ tournaments/*.json
 data/
 node_modules/
 frontend/dist/
+.superpowers/
+frontend/auto-imports.d.ts
+frontend/components.d.ts
+frontend/app.config.ts
+

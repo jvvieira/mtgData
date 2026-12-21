@@ -70,7 +70,7 @@ describe("InventoryView", () => {
     expect(img.attributes("src")).toBe("https://img/s.jpg");
   });
 
-  it("sends q, color, set, qty and cmc params when filters change", async () => {
+  it("sends q, location, color, set, qty and cmc params when filters change", async () => {
     vi.useFakeTimers();
     const w = mount(InventoryView);
     await flushPromises();
@@ -78,6 +78,7 @@ describe("InventoryView", () => {
     listInventory.mockResolvedValue(sample);
 
     await w.find('input[data-testid="filter-q"]').setValue("will");
+    await w.find('[data-testid="filter-location"]').setValue("l1");
     await w.find('[data-testid="filter-color"]').setValue("B");
     await w.find('[data-testid="filter-set"]').setValue("arb");
     await w.find('[data-testid="filter-minqty"]').setValue("1");
@@ -90,6 +91,7 @@ describe("InventoryView", () => {
     const calls = listInventory.mock.calls.map((c) => c[0]);
     const last = calls[calls.length - 1];
     expect(last.q).toBe("will");
+    expect(last.locationId).toBe("l1");
     expect(last.color).toBe("B");
     expect(last.set).toBe("arb");
     expect(String(last.minQty)).toBe("1");

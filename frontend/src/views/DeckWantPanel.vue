@@ -30,22 +30,18 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="panel">
-    <div class="head">
-      <h3>Want do deck</h3>
-      <label><input type="checkbox" v-model="includeBasics" /> incluir básicos/tokens</label>
-    </div>
-    <div v-if="error" class="banner error">{{ error }}</div>
-    <div v-if="loading">Carregando...</div>
+  <UCard>
+    <template #header>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-base font-semibold text-slate-900">Want do deck</h3>
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" v-model="includeBasics" class="h-4 w-4 rounded border-slate-300 text-green-600" />
+          incluir básicos/tokens
+        </label>
+      </div>
+    </template>
+    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
+    <div v-if="loading" class="py-6 text-sm text-slate-500">Carregando...</div>
     <WantRowTable v-else :rows="rows" />
-  </section>
+  </UCard>
 </template>
-
-<style scoped>
-.panel { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin-top: 16px; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.head h3 { margin: 0 0 8px; }
-.head label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.banner { padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
-.banner.error { background:#fde8e8; color:#8a1c1c; }
-</style>

@@ -56,63 +56,52 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
-    <h2>Decks</h2>
-    <div v-if="error" class="banner error">{{ error }}</div>
-    <div v-if="message" class="banner ok">{{ message }}</div>
+  <div class="space-y-6">
+    <div>
+      <p class="text-sm font-medium text-green-700">Coleção</p>
+      <h2 class="text-3xl font-bold tracking-tight text-slate-900">Decks</h2>
+      <p class="mt-1 text-sm text-slate-500">Gerencie seus decks e a want gerada por eles.</p>
+    </div>
 
-    <div class="layout">
-      <section class="panel">
-        <h3>Meus decks</h3>
-        <div v-if="loading">Carregando...</div>
-        <ul v-else class="deck-list">
-          <li v-for="d in decks" :key="d.id" class="deck-row">
-            <RouterLink :to="`/decks/${d.id}`" class="deck-name">{{ d.name }}</RouterLink>
-            <span class="tag">{{ d.pool === 'exclusive' ? 'exclusivo' : 'compartilhado' }}</span>
-            <span class="muted">{{ d.cards.length }} cartas</span>
-            <button class="danger" :data-testid="'delete-deck-' + d.id" @click="remove(d.id, d.name)">Excluir</button>
+    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
+    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <UCard>
+        <template #header><h3 class="text-base font-semibold text-slate-900">Meus decks</h3></template>
+        <div v-if="loading" class="text-sm text-slate-500">Carregando...</div>
+        <ul v-else class="divide-y divide-slate-100">
+          <li v-for="d in decks" :key="d.id" class="flex flex-wrap items-center gap-3 py-3">
+            <RouterLink :to="`/decks/${d.id}`" class="min-w-[140px] flex-1 font-semibold text-slate-900 hover:text-green-700">{{ d.name }}</RouterLink>
+            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{{ d.pool === 'exclusive' ? 'exclusivo' : 'compartilhado' }}</span>
+            <span class="text-xs text-slate-500">{{ d.cards.length }} cartas</span>
+            <UButton size="xs" color="error" variant="ghost" :data-testid="'delete-deck-' + d.id" @click="remove(d.id, d.name)">Excluir</UButton>
           </li>
-          <li v-if="decks.length === 0" class="muted">Nenhum deck ainda.</li>
+          <li v-if="decks.length === 0" class="py-3 text-sm text-slate-500">Nenhum deck ainda.</li>
         </ul>
-      </section>
+      </UCard>
 
-      <section class="panel">
-        <h3>Novo deck</h3>
-        <div class="form">
-          <label>Nome <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" /></label>
-          <label>Pool
-            <select v-model="newPool" data-testid="new-pool">
-              <option value="exclusive">Exclusivo</option>
-              <option value="shared">Compartilhado</option>
-            </select>
+      <UCard>
+        <template #header><h3 class="text-base font-semibold text-slate-900">Novo deck</h3></template>
+        <div class="space-y-4">
+          <div class="flex flex-wrap gap-3">
+            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
+              <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <label class="text-sm text-slate-700">Pool
+              <select v-model="newPool" data-testid="new-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="exclusive">Exclusivo</option>
+                <option value="shared">Compartilhado</option>
+              </select>
+            </label>
+          </div>
+          <label class="block text-sm text-slate-700">Colar decklist (opcional)
+            <textarea v-model="newText" data-testid="new-text" rows="8" placeholder="4 Lightning Bolt&#10;20 Mountain" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
           </label>
+          <p class="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Ao colar texto, a lista inteira do deck é substituída pelas linhas coladas.</p>
+          <UButton color="primary" data-testid="create-deck" @click="create">Criar deck</UButton>
         </div>
-        <label class="block">Colar decklist (opcional)
-          <textarea v-model="newText" data-testid="new-text" rows="10" placeholder="4 Lightning Bolt&#10;20 Mountain"></textarea>
-        </label>
-        <p class="warn">Ao colar texto, a lista inteira do deck é substituída pelas linhas coladas.</p>
-        <button data-testid="create-deck" @click="create">Criar deck</button>
-      </section>
+      </UCard>
     </div>
   </div>
 </template>
-
-<style scoped>
-.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.panel { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; }
-.deck-list { list-style: none; padding: 0; margin: 0; }
-.deck-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
-.deck-name { flex: 1; font-weight: 600; }
-.tag { font-size: 11px; background: #eef; border-radius: 10px; padding: 1px 8px; }
-.muted { color: #666; font-size: 12px; }
-.form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.form label, .block { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-.block { margin-top: 8px; }
-textarea { width: 100%; font-family: monospace; resize: vertical; }
-.warn { color: #8a5a1c; background: #fff6e5; padding: 6px 8px; border-radius: 4px; font-size: 12px; }
-.banner { padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
-.banner.error { background:#fde8e8; color:#8a1c1c; }
-.banner.ok { background:#e7f5ec; color:#1f5c37; }
-.danger { color: #8a1c1c; }
-</style>

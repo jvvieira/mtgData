@@ -2,8 +2,6 @@
 import { computed, onMounted, ref } from "vue";
 import { api, type Location } from "../api/client";
 
-type Node = Location & { children: Node[] };
-
 const locations = ref<Location[]>([]);
 const loading = ref(false);
 const error = ref("");
@@ -11,7 +9,6 @@ const message = ref("");
 
 const newName = ref("");
 const newType = ref("box");
-const newParentId = ref("");
 
 const selectedId = ref("");
 const renameName = ref("");
@@ -27,7 +24,7 @@ async function load() {
     locations.value = await api.listLocations();
     if (!selectedId.value && locations.value[0]) select(locations.value[0].id);
   } catch (e: any) {
-    error.value = e?.message || "erro ao carregar locais";
+    error.value = e?.message || "erro ao carregar pastas";
   } finally {
     loading.value = false;
   }
@@ -39,21 +36,7 @@ const byId = computed(() => {
   return m;
 });
 
-const roots = computed<Node[]>(() => {
-  const nodes = new Map<string, Node>();
-  for (const l of locations.value) nodes.set(l.id, { ...l, children: [] });
-  const out: Node[] = [];
-  for (const n of nodes.values()) {
-    if (n.parentId && nodes.has(n.parentId)) nodes.get(n.parentId)!.children.push(n);
-    else out.push(n);
-  }
-  const sort = (arr: Node[]) => {
-    arr.sort((a, b) => (a.order - b.order) || a.name.localeCompare(b.name));
-    for (const c of arr) sort(c.children);
-  };
-  sort(out);
-  return out;
-});
+const flat = computed(() => [...locations.value].sort((a, b) => (a.order - b.order) || a.name.localeCompare(b.name)));
 
 function select(id: string) {
   selectedId.value = id;
@@ -65,11 +48,11 @@ function select(id: string) {
 async function create() {
   if (!newName.value.trim()) return;
   try {
-    await api.createLocation({ name: newName.value.trim(), type: newType.value, parentId: newParentId.value || undefined });
+    await api.createLocation({ name: newName.value.trim(), type: newType.value });
     newName.value = "";
     await load();
   } catch (e: any) {
-    error.value = e?.message || "erro ao criar local";
+    error.value = e?.message || "erro ao criar pasta";
   }
 }
 
@@ -77,7 +60,7 @@ async function renameSelected() {
   if (!selectedId.value || !renameName.value.trim()) return;
   try {
     await api.updateLocation(selectedId.value, { name: renameName.value.trim() });
-    message.value = "Local renomeado";
+    message.value = "Pasta renomeada";
     await load();
   } catch (e: any) {
     error.value = e?.message || "erro ao renomear";
@@ -88,13 +71,12 @@ async function removeSelected() {
   if (!selectedId.value) return;
   const loc = byId.value.get(selectedId.value);
   if (!loc) return;
-  const ok = confirm(`Excluir "${loc.name}" e seus descendentes/itens? (cascata)`);
-  if (!ok) return;
+  if (!confirm(`Excluir "${loc.name}" e seus itens? (cascata)`)) return;
   try {
     await api.deleteLocation(selectedId.value, true);
     selectedId.value = "";
     importResult.value = null;
-    message.value = "Local excluído";
+    message.value = "Pasta excluída";
     await load();
   } catch (e: any) {
     error.value = e?.message || "erro ao excluir";
@@ -108,7 +90,7 @@ function onFileChange(e: Event) {
 
 async function doImport() {
   if (!selectedId.value || !importFile.value) {
-    error.value = "Selecione um local e um arquivo CSV";
+    error.value = "Selecione uma pasta e um arquivo CSV";
     return;
   }
   importing.value = true;
@@ -128,109 +110,76 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
-    <h2>Locais</h2>
-    <p class="muted">Organize a coleção em caixas/pastas. A contagem inclui descendentes.</p>
+  <div class="space-y-6">
+    <div>
+      <p class="text-sm font-medium text-green-700">Coleção</p>
+      <h2 class="text-3xl font-bold tracking-tight text-slate-900">Pastas</h2>
+      <p class="mt-1 text-sm text-slate-500">Organize a coleção em pastas/caixas. Cada pasta é independente (sem subpastas).</p>
+    </div>
 
-    <div v-if="error" class="banner error">{{ error }}</div>
-    <div v-if="message" class="banner ok">{{ message }}</div>
+    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
+    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
 
-    <div class="layout">
-      <section class="panel">
-        <h3>Árvore</h3>
-        <div v-if="loading">Carregando...</div>
-        <ul v-else class="tree">
-          <template v-for="n in roots" :key="n.id">
-            <li>
-              <button class="node" :class="{ sel: selectedId === n.id }" :data-testid="'select-' + n.id" @click="select(n.id)">
-                <span class="name">{{ n.name }}</span>
-                <span class="count">{{ n.totalCount }} cartas</span>
-              </button>
-              <ul v-if="n.children.length" class="tree child">
-                <li v-for="c in n.children" :key="c.id">
-                  <button class="node" :class="{ sel: selectedId === c.id }" :data-testid="'select-' + c.id" @click="select(c.id)">
-                    <span class="name">{{ c.name }}</span>
-                    <span class="count">{{ c.totalCount }} cartas</span>
-                  </button>
-                  <ul v-if="c.children.length" class="tree child">
-                    <li v-for="g in c.children" :key="g.id">
-                      <button class="node" :class="{ sel: selectedId === g.id }" :data-testid="'select-' + g.id" @click="select(g.id)">
-                        <span class="name">{{ g.name }}</span>
-                        <span class="count">{{ g.totalCount }} cartas</span>
-                      </button>
-                    </li>
-                  </ul>
-                </li>
-              </ul>
-            </li>
-          </template>
-          <li v-if="roots.length === 0" class="muted">Nenhum local ainda.</li>
+    <div class="grid gap-6 lg:grid-cols-2">
+      <UCard>
+        <template #header><h3 class="text-base font-semibold text-slate-900">Pastas</h3></template>
+        <div v-if="loading" class="text-sm text-slate-500">Carregando...</div>
+        <ul v-else class="space-y-2">
+          <li v-for="l in flat" :key="l.id">
+            <button class="flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition" :class="selectedId === l.id ? 'border-green-300 bg-green-50' : 'border-slate-200 bg-white hover:bg-slate-50'" :data-testid="'select-' + l.id" @click="select(l.id)">
+              <span class="font-medium text-slate-900">{{ l.name }}</span>
+              <span class="text-xs text-slate-500">{{ l.totalCount ?? l.directCount ?? 0 }} cartas</span>
+            </button>
+          </li>
+          <li v-if="flat.length === 0" class="text-sm text-slate-500">Nenhuma pasta ainda.</li>
         </ul>
 
-        <h4>Novo local</h4>
-        <div class="form">
-          <input v-model="newName" placeholder="Nome" data-testid="new-name" />
-          <select v-model="newType">
-            <option value="box">Box</option>
-            <option value="binder">Pasta</option>
-            <option value="outro">Outro</option>
-          </select>
-          <select v-model="newParentId">
-            <option value="">(raiz)</option>
-            <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.name }}</option>
-          </select>
-          <button @click="create" data-testid="create-location">Criar</button>
+        <div class="mt-6 border-t border-slate-100 pt-4">
+          <h4 class="mb-3 text-sm font-semibold text-slate-900">Nova pasta</h4>
+          <div class="flex flex-wrap gap-3">
+            <input v-model="newName" placeholder="Nome" data-testid="new-name" class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <select v-model="newType" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <option value="box">Box</option>
+              <option value="binder">Binder</option>
+              <option value="outro">Outro</option>
+            </select>
+            <UButton color="primary" @click="create" data-testid="create-location">Criar</UButton>
+          </div>
         </div>
-      </section>
+      </UCard>
 
-      <section class="panel">
-        <h3>Detalhe / Importar</h3>
-        <div v-if="!selectedId" class="muted">Selecione um local.</div>
+      <UCard>
+        <template #header><h3 class="text-base font-semibold text-slate-900">Detalhe / Importar</h3></template>
+        <div v-if="!selectedId" class="text-sm text-slate-500">Selecione uma pasta.</div>
         <template v-else>
-          <p><strong>Selecionado:</strong> {{ byId.get(selectedId)?.name }}</p>
-          <div class="form">
-            <input v-model="renameName" placeholder="Nome" data-testid="rename-name" />
-            <button @click="renameSelected">Renomear</button>
-            <button class="danger" @click="removeSelected">Excluir (cascata)</button>
+          <p class="mb-4 text-sm text-slate-700"><span class="text-slate-500">Selecionada:</span> <strong class="text-slate-900">{{ byId.get(selectedId)?.name }}</strong></p>
+          <div class="flex flex-wrap gap-3">
+            <input v-model="renameName" placeholder="Nome" data-testid="rename-name" class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <UButton color="neutral" variant="soft" @click="renameSelected">Renomear</UButton>
+            <UButton color="error" variant="soft" @click="removeSelected">Excluir (cascata)</UButton>
           </div>
 
-          <h4>Importar CSV (Delver Lens)</h4>
-          <p class="muted">Substitui a coleção apenas deste local.</p>
-          <div class="form">
-            <input type="file" accept=".csv,text/csv" data-testid="import-file" @change="onFileChange" />
-            <button :disabled="importing || !importFile" data-testid="import-submit" @click="doImport">
-              {{ importing ? 'Importando...' : 'Importar' }}
-            </button>
-          </div>
-          <div v-if="importResult" class="import-result" data-testid="import-result">
-            <p><strong>{{ importResult.imported }}</strong> cartas importadas ({{ importResult.pending }} pendentes de enriquecimento).</p>
-            <div v-if="importResult.warnings.length">
-              <p><strong>Avisos:</strong></p>
-              <ul>
-                <li v-for="(w, i) in importResult.warnings" :key="i">{{ w }}</li>
-              </ul>
+          <div class="mt-6 border-t border-slate-100 pt-4">
+            <h4 class="text-sm font-semibold text-slate-900">Importar CSV (Delver Lens)</h4>
+            <p class="mt-1 text-sm text-slate-500">Substitui a coleção apenas desta pasta.</p>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <input type="file" accept=".csv,text/csv" data-testid="import-file" @change="onFileChange" class="text-sm text-slate-700" />
+              <UButton :disabled="importing || !importFile" data-testid="import-submit" color="primary" @click="doImport">
+                {{ importing ? 'Importando...' : 'Importar' }}
+              </UButton>
+            </div>
+            <div v-if="importResult" class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700" data-testid="import-result">
+              <p><strong class="text-slate-900">{{ importResult.imported }}</strong> cartas importadas ({{ importResult.pending }} pendentes de enriquecimento).</p>
+              <div v-if="importResult.warnings.length" class="mt-2">
+                <p class="font-medium text-amber-800">Avisos:</p>
+                <ul class="mt-1 list-disc pl-5 text-amber-800">
+                  <li v-for="(w, i) in importResult.warnings" :key="i">{{ w }}</li>
+                </ul>
+              </div>
             </div>
           </div>
         </template>
-      </section>
+      </UCard>
     </div>
   </div>
 </template>
-
-<style scoped>
-.muted { color: #666; }
-.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.panel { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; }
-.tree { list-style: none; padding-left: 0; margin: 0; }
-.tree.child { padding-left: 18px; margin-top: 4px; }
-.node { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid #e5e5e5; border-radius: 4px; background: #fafafa; cursor: pointer; margin-bottom: 4px; text-align: left; }
-.node.sel { border-color: #2e6b4f; background: #eef7f2; }
-.count { color: #666; font-size: 12px; white-space: nowrap; }
-.form { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
-.banner { padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
-.banner.error { background:#fde8e8; color:#8a1c1c; }
-.banner.ok { background:#e7f5ec; color:#1f5c37; }
-.danger { color: #8a1c1c; }
-.import-result { margin-top: 8px; padding: 8px; background: #f7f7f7; border-radius: 4px; }
-</style>

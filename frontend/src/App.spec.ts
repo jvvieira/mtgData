@@ -20,9 +20,8 @@ describe("App", () => {
     const text = wrapper.text();
     expect(text).toContain("mtgData");
     expect(text).toContain("Inventário");
-    expect(text).toContain("Locais");
     expect(text).toContain("Decks");
-    expect(text).toContain("Want list");
-    expect(text).toContain("Wish lists");
+    expect(text).toContain("Want Lists");
+    expect(text).not.toContain("Locais");
   });
 });

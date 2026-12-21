@@ -136,103 +136,114 @@ onMounted(load);
 </script>
 
 <template>
-  <div>
-    <p><a href="/decks">← Decks</a></p>
-    <h2>{{ deck?.name || "Deck" }}</h2>
-    <div v-if="error" class="banner error">{{ error }}</div>
-    <div v-if="message" class="banner ok">{{ message }}</div>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-sm font-medium text-green-700">Decks</p>
+        <h2 class="text-3xl font-bold tracking-tight text-slate-900">{{ deck?.name || "Deck" }}</h2>
+      </div>
+      <RouterLink to="/decks" class="text-sm font-medium text-green-700 hover:text-green-800">← Decks</RouterLink>
+    </div>
 
-    <div v-if="loading">Carregando...</div>
+    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
+    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
+
+    <div v-if="loading" class="py-8 text-sm text-slate-500">Carregando...</div>
     <template v-else-if="deck">
-      <div class="layout">
-        <section class="panel">
-          <h3>Detalhes</h3>
-          <div class="form">
-            <label>Nome <input v-model="editName" data-testid="edit-name" /></label>
-            <label>Pool
-              <select v-model="editPool" data-testid="edit-pool">
+      <div class="grid gap-6 lg:grid-cols-2">
+        <UCard>
+          <template #header><h3 class="text-base font-semibold text-slate-900">Detalhes</h3></template>
+          <div class="flex flex-wrap gap-3">
+            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
+              <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <label class="text-sm text-slate-700">Pool
+              <select v-model="editPool" data-testid="edit-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 <option value="exclusive">Exclusivo</option>
                 <option value="shared">Compartilhado</option>
               </select>
             </label>
-            <button data-testid="save-meta" @click="saveMeta">Salvar</button>
           </div>
-          <label class="block">Colar decklist (substitui a lista inteira)
-            <textarea v-model="pasteText" data-testid="paste-text" rows="5"></textarea>
-          </label>
-          <button data-testid="replace-text" @click="replaceText">Substituir lista</button>
-        </section>
+          <div class="mt-4">
+            <UButton color="primary" data-testid="save-meta" @click="saveMeta">Salvar</UButton>
+          </div>
+          <div class="mt-5 border-t border-slate-100 pt-4">
+            <label class="block text-sm text-slate-700">Colar decklist (substitui a lista inteira)
+              <textarea v-model="pasteText" data-testid="paste-text" rows="5" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
+            </label>
+            <div class="mt-3"><UButton color="neutral" variant="soft" data-testid="replace-text" @click="replaceText">Substituir lista</UButton></div>
+          </div>
+        </UCard>
 
-        <section class="panel">
-          <h3>Adicionar carta</h3>
-          <div class="form">
-            <label>Buscar (Scryfall) <input v-model="searchQ" data-testid="card-search" placeholder="nome..." /></label>
-            <button data-testid="card-search-btn" @click="search">Buscar</button>
+        <UCard>
+          <template #header><h3 class="text-base font-semibold text-slate-900">Adicionar carta</h3></template>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="min-w-[220px] flex-1 text-sm text-slate-700">Buscar (Scryfall)
+              <input v-model="searchQ" data-testid="card-search" placeholder="nome..." class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
+            <UButton color="neutral" variant="soft" data-testid="card-search-btn" @click="search">Buscar</UButton>
           </div>
-          <div class="form">
-            <label>Seção
-              <select v-model="addSection" data-testid="add-section">
+          <div class="mt-3 flex flex-wrap items-end gap-3">
+            <label class="text-sm text-slate-700">Seção
+              <select v-model="addSection" data-testid="add-section" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 <option value="commandante">commandante</option>
                 <option value="mainboard">mainboard</option>
                 <option value="sideboard">sideboard</option>
               </select>
             </label>
-            <label>Qtd <input type="number" min="1" v-model.number="addQuantity" style="width: 70px" /></label>
+            <label class="text-sm text-slate-700">Qtd
+              <input type="number" min="1" v-model.number="addQuantity" class="mt-1 w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </label>
           </div>
-          <ul v-if="results.length" class="results">
-            <li v-for="(c, i) in results" :key="c.id + c.set + c.collectorNumber" class="result-row">
+          <ul v-if="results.length" class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <li v-for="(c, i) in results" :key="c.id + c.set + c.collectorNumber" class="flex items-center gap-3 px-3 py-2">
               <CardThumb :src="c.imageThumb" :alt="c.name" :size="32" />
-              <span class="grow">{{ c.name }} · {{ c.set.toUpperCase() }} #{{ c.collectorNumber }}</span>
-              <button :data-testid="'add-result-' + i" @click="addCard(c)">Adicionar</button>
+              <span class="flex-1 text-sm text-slate-700">{{ c.name }} · {{ c.set.toUpperCase() }} #{{ c.collectorNumber }}</span>
+              <UButton size="xs" color="primary" :data-testid="'add-result-' + i" @click="addCard(c)">Adicionar</UButton>
             </li>
           </ul>
-        </section>
+        </UCard>
       </div>
 
-      <section v-for="group in grouped" :key="group.key" class="panel section">
-        <h3>{{ group.key }} <span class="muted">({{ group.cards.length }})</span></h3>
-        <table class="table">
-          <thead><tr><th>Img</th><th>Nome</th><th>Qtd</th><th>Seção</th><th></th></tr></thead>
-          <tbody>
-            <tr v-for="c in group.cards" :key="c.id">
-              <td><CardThumb :src="c.imageSmall" :alt="c.nameEn" :size="32" /></td>
-              <td>{{ c.nameEn }}</td>
-              <td><input type="number" min="1" v-model.number="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c)" style="width: 70px" /></td>
-              <td>
-                <select :value="c.section" :data-testid="'section-' + c.id" @change="changeSection(c, $event)">
-                  <option value="commandante">commandante</option>
-                  <option value="mainboard">mainboard</option>
-                  <option value="sideboard">sideboard</option>
-                </select>
-              </td>
-              <td><button class="danger" :data-testid="'remove-' + c.id" @click="removeCard(c)">Remover</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      <UCard v-for="group in grouped" :key="group.key">
+        <template #header>
+          <h3 class="text-base font-semibold capitalize text-slate-900">{{ group.key }} <span class="text-sm font-normal text-slate-500">({{ group.cards.length }})</span></h3>
+        </template>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th class="px-3 py-3">Img</th>
+                <th class="px-3 py-3">Nome</th>
+                <th class="px-3 py-3">Qtd</th>
+                <th class="px-3 py-3">Seção</th>
+                <th class="px-3 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="c in group.cards" :key="c.id">
+                <td class="px-3 py-2"><CardThumb :src="c.imageSmall" :alt="c.nameEn" :size="32" /></td>
+                <td class="px-3 py-2 font-medium text-slate-900">{{ c.nameEn }}</td>
+                <td class="px-3 py-2">
+                  <input type="number" min="1" v-model.number="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c)" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </td>
+                <td class="px-3 py-2">
+                  <select :value="c.section" :data-testid="'section-' + c.id" @change="changeSection(c, $event)" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="commandante">commandante</option>
+                    <option value="mainboard">mainboard</option>
+                    <option value="sideboard">sideboard</option>
+                  </select>
+                </td>
+                <td class="px-3 py-2">
+                  <UButton size="xs" color="error" variant="ghost" :data-testid="'remove-' + c.id" @click="removeCard(c)">Remover</UButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </UCard>
 
       <DeckWantPanel :deck-id="deckId" />
     </template>
   </div>
 </template>
-
-<style scoped>
-.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.panel { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin-top: 12px; }
-.section { margin-top: 16px; }
-.form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: end; }
-.form label, .block { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-.block { margin-top: 8px; }
-textarea { width: 100%; font-family: monospace; resize: vertical; }
-.results { list-style: none; padding: 0; margin: 8px 0; }
-.result-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
-.grow { flex: 1; }
-.table { width: 100%; border-collapse: collapse; }
-.table th, .table td { padding: 6px; border-bottom: 1px solid #e5e5e5; text-align: left; }
-.muted { color: #666; font-size: 12px; }
-.banner { padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
-.banner.error { background:#fde8e8; color:#8a1c1c; }
-.banner.ok { background:#e7f5ec; color:#1f5c37; }
-.danger { color: #8a1c1c; }
-</style>
