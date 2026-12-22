@@ -36,8 +36,8 @@ describe("LocationsView", () => {
     importCollection.mockResolvedValue({ imported: 10, warnings: ["line 3: bad"], pending: 10 });
   });
 
-  it("renders the location tree", async () => {
-    const w = mount(LocationsView);
+  it("renders the folders list", async () => {
+    const w = mount(LocationsView, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
     await flushPromises();
     expect(listLocations).toHaveBeenCalled();
     expect(w.text()).toContain("Coleção");
@@ -48,7 +48,7 @@ describe("LocationsView", () => {
   });
 
   it("imports a file into the selected location", async () => {
-    const w = mount(LocationsView);
+    const w = mount(LocationsView, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
     await flushPromises();
 
     await w.find('[data-testid="select-box1"]').trigger("click");
@@ -67,7 +67,7 @@ describe("LocationsView", () => {
   });
 
   it("shows parsed warnings after import", async () => {
-    const w = mount(LocationsView);
+    const w = mount(LocationsView, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
     await flushPromises();
     await w.find('[data-testid="select-box1"]').trigger("click");
     const file = new File(["x"], "cards.csv", { type: "text/csv" });

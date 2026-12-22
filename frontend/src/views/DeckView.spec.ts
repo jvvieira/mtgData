@@ -85,4 +85,22 @@ describe("DeckView", () => {
     await flushPromises();
     expect(deleteDeckCard).toHaveBeenCalledWith("d1", "c1");
   });
+
+  it("switches to grid view with 3/5 columns", async () => {
+    const w = mount(DeckView);
+    await flushPromises();
+    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(false);
+    await w.find('[data-testid="view-grid"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(true);
+    expect(w.find('[data-testid="grid-cols"]').element.tagName).toBe("SELECT");
+    // default 3
+    const grid = w.find('.grid.gap-4');
+    expect(grid.exists()).toBe(true);
+    expect(grid.classes().join(" ")).toContain("sm:grid-cols-3");
+    expect(grid.classes().join(" ")).not.toContain("lg:grid-cols-5");
+    await w.find('[data-testid="grid-cols"]').setValue("5");
+    await flushPromises();
+    expect(w.find('.grid.gap-4').classes().join(" ")).toContain("lg:grid-cols-5");
+  });
 });

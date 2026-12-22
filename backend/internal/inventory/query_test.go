@@ -27,6 +27,21 @@ func TestSearchMatchesPartialName(t *testing.T) {
 	}
 }
 
+func TestLocationFilterExactMatch(t *testing.T) {
+	items := []domain.InventoryItem{
+		{ID: "1", LocationID: "a", NameEn: "A", NameKey: "a", SetCode: "x", Quantity: 1},
+		{ID: "2", LocationID: "b", NameEn: "B", NameKey: "b", SetCode: "x", Quantity: 1},
+		{ID: "3", LocationID: "a", NameEn: "C", NameKey: "c", SetCode: "x", Quantity: 1},
+	}
+	rows, total := Query(items, Params{LocationID: "a"})
+	if total != 2 || len(rows) != 2 {
+		t.Fatalf("total=%d rows=%v", total, rows)
+	}
+	if rows[0].LocationID != "a" || rows[1].LocationID != "a" {
+		t.Fatalf("rows=%v", rows)
+	}
+}
+
 func TestColorFilterContainsMulticolor(t *testing.T) {
 	rows, total := Query(sampleItems(), Params{Colors: []string{"W"}})
 	// Plains has W; Unenriched Card is CSV "M" with no colors (unknown multicolor) so it matches any WUBRG.

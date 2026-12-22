@@ -41,6 +41,9 @@ export type DeckCard = {
   quantity: number;
   section: string;
   imageSmall?: string;
+  cmc?: number | null;
+  colors?: string[];
+  typeLine?: string;
 };
 
 export type Deck = {
@@ -51,7 +54,7 @@ export type Deck = {
   cards: DeckCard[];
 };
 
-export type WishCard = { id: string; nameEn: string; nameKey: string; quantity: number; imageSmall?: string };
+export type WishCard = { id: string; nameEn: string; nameKey: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string };
 export type WishList = { id: string; name: string; createdAt: string; cards: WishCard[] };
 export type WantDeckRef = { id: string; name: string; pool: string };
 export type WantRow = {
@@ -125,7 +128,7 @@ export const api = {
     return request<Deck>(`/api/decks/${id}`, { method: "PATCH", body: JSON.stringify(body) });
   },
   deleteDeck(id: string) { return request<void>(`/api/decks/${id}`, { method: "DELETE" }); },
-  addDeckCard(deckId: string, body: { nameEn: string; quantity: number; section?: string }) {
+  addDeckCard(deckId: string, body: { nameEn: string; quantity: number; section?: string; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
     return request<DeckCard>(`/api/decks/${deckId}/cards`, { method: "POST", body: JSON.stringify(body) });
   },
   patchDeckCard(deckId: string, cardId: string, body: { quantity?: number; section?: string }) {
@@ -145,7 +148,7 @@ export const api = {
   createWishList(body: { name: string }) { return request<WishList>("/api/wishlists", { method: "POST", body: JSON.stringify(body) }); },
   renameWishList(id: string, body: { name: string }) { return request<WishList>(`/api/wishlists/${id}`, { method: "PATCH", body: JSON.stringify(body) }); },
   deleteWishList(id: string) { return request<void>(`/api/wishlists/${id}`, { method: "DELETE" }); },
-  addWishCard(id: string, body: { nameEn: string; quantity: number }) {
+  addWishCard(id: string, body: { nameEn: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
     return request<WishCard>(`/api/wishlists/${id}/cards`, { method: "POST", body: JSON.stringify(body) });
   },
   patchWishCard(listId: string, cardId: string, body: { quantity?: number }) {

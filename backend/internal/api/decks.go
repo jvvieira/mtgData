@@ -29,9 +29,13 @@ type deckPatch struct {
 }
 
 type deckCardInput struct {
-	NameEN   string `json:"nameEn"`
-	Quantity int    `json:"quantity"`
-	Section  string `json:"section"`
+	NameEN     string   `json:"nameEn"`
+	Quantity   int      `json:"quantity"`
+	Section    string   `json:"section"`
+	ImageSmall string   `json:"imageSmall"`
+	CMC        *float64 `json:"cmc"`
+	Colors     []string `json:"colors"`
+	TypeLine   string   `json:"typeLine"`
 }
 
 type deckCardPatch struct {
@@ -218,11 +222,15 @@ func (h *Handlers) addDeckCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	card := domain.DeckCard{
-		ID:       newID(),
-		NameEN:   name,
-		NameKey:  cardname.Key(name),
-		Quantity: in.Quantity,
-		Section:  section,
+		ID:         newID(),
+		NameEN:     name,
+		NameKey:    cardname.Key(name),
+		Quantity:   in.Quantity,
+		Section:    section,
+		ImageSmall: strings.TrimSpace(in.ImageSmall),
+		CMC:        in.CMC,
+		Colors:     append([]string{}, in.Colors...),
+		TypeLine:   strings.TrimSpace(in.TypeLine),
 	}
 
 	err := h.Decks.Update(func(decks []domain.Deck) ([]domain.Deck, error) {

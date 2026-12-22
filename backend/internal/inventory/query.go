@@ -8,17 +8,18 @@ import (
 )
 
 type Params struct {
-	Q        string
-	Colors   []string
-	Sets     []string
-	MinQty   *int
-	MaxQty   *int
-	MinCMC   *float64
-	MaxCMC   *float64
-	Sort     string
-	Dir      string
-	Page     int
-	PageSize int
+	Q          string
+	Colors     []string
+	Sets       []string
+	LocationID string
+	MinQty     *int
+	MaxQty     *int
+	MinCMC     *float64
+	MaxCMC     *float64
+	Sort       string
+	Dir        string
+	Page       int
+	PageSize   int
 }
 
 func Query(items []domain.InventoryItem, p Params) ([]domain.InventoryItem, int) {
@@ -75,6 +76,9 @@ func matches(it domain.InventoryItem, p Params) bool {
 		if !strings.Contains(name, q) {
 			return false
 		}
+	}
+	if loc := strings.TrimSpace(p.LocationID); loc != "" && it.LocationID != loc {
+		return false
 	}
 	if len(p.Colors) > 0 && !matchesColors(it, p.Colors) {
 		return false
