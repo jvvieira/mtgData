@@ -13,6 +13,8 @@ type Location struct {
 // InventoryItem is a specific printing of a card stored in a location.
 type InventoryItem struct {
 	ID              string   `json:"id"`
+	ScryfallID      string   `json:"scryfallId,omitempty"`
+	OracleID        string   `json:"oracleId,omitempty"`
 	LocationID      string   `json:"locationId"`
 	NameEn          string   `json:"nameEn"`
 	NamePt          string   `json:"namePt"`
@@ -39,15 +41,19 @@ type InventoryItem struct {
 
 // DeckCard is a card entry in a deck.
 type DeckCard struct {
-	ID         string   `json:"id"`
-	NameEN     string   `json:"nameEn"`
-	NameKey    string   `json:"nameKey"`
-	Quantity   int      `json:"quantity"`
-	Section    string   `json:"section"`
-	ImageSmall string   `json:"imageSmall,omitempty"`
-	CMC        *float64 `json:"cmc,omitempty"`
-	Colors     []string `json:"colors,omitempty"`
-	TypeLine   string   `json:"typeLine,omitempty"`
+	ID              string   `json:"id"`
+	ScryfallID      string   `json:"scryfallId,omitempty"`
+	OracleID        string   `json:"oracleId,omitempty"`
+	NameEN          string   `json:"nameEn"`
+	NameKey         string   `json:"nameKey"`
+	SetCode         string   `json:"setCode,omitempty"`
+	CollectorNumber string   `json:"collectorNumber,omitempty"`
+	Quantity        int      `json:"quantity"`
+	Section         string   `json:"section"`
+	ImageSmall      string   `json:"imageSmall,omitempty"`
+	CMC             *float64 `json:"cmc,omitempty"`
+	Colors          []string `json:"colors,omitempty"`
+	TypeLine        string   `json:"typeLine,omitempty"`
 }
 
 // Deck is a named deck list with a demand pool type.
@@ -61,14 +67,18 @@ type Deck struct {
 
 // WishCard is a card entry in a wish list.
 type WishCard struct {
-	ID         string   `json:"id"`
-	NameEN     string   `json:"nameEn"`
-	NameKey    string   `json:"nameKey"`
-	Quantity   int      `json:"quantity"`
-	ImageSmall string   `json:"imageSmall,omitempty"`
-	CMC        *float64 `json:"cmc,omitempty"`
-	Colors     []string `json:"colors,omitempty"`
-	TypeLine   string   `json:"typeLine,omitempty"`
+	ID              string   `json:"id"`
+	ScryfallID      string   `json:"scryfallId,omitempty"`
+	OracleID        string   `json:"oracleId,omitempty"`
+	NameEN          string   `json:"nameEn"`
+	NameKey         string   `json:"nameKey"`
+	SetCode         string   `json:"setCode,omitempty"`
+	CollectorNumber string   `json:"collectorNumber,omitempty"`
+	Quantity        int      `json:"quantity"`
+	ImageSmall      string   `json:"imageSmall,omitempty"`
+	CMC             *float64 `json:"cmc,omitempty"`
+	Colors          []string `json:"colors,omitempty"`
+	TypeLine        string   `json:"typeLine,omitempty"`
 }
 
 // WishList is a named wish list independent of decks.
