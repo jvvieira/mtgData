@@ -82,6 +82,8 @@ func (c *HTTPClient) getJSON(ctx context.Context, path string, query url.Values,
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "mtgdata/1.0 (card-collection-app)")
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return err
@@ -138,10 +140,23 @@ func (c *HTTPClient) CardBySetNumber(ctx context.Context, set, number string) (C
 
 func (c *HTTPClient) CardByName(ctx context.Context, name string) (Card, error) {
 	var p cardPayload
-	if err := c.getJSON(ctx, "/cards/named", url.Values{"exact": {name}}, &p); err != nil {
-		return Card{}, err
+	err := c.getJSON(ctx, "/cards/named", url.Values{"exact": {name}}, &p)
+	if err == nil {
+		return p.toCard(), nil
 	}
-	return p.toCard(), nil
+	// Fallback: fuzzy name match (helps punctuation/apostrophe variants).
+	if IsNotFound(err) {
+		var p2 cardPayload
+		if err2 := c.getJSON(ctx, "/cards/named", url.Values{"fuzzy": {name}}, &p2); err2 == nil {
+			return p2.toCard(), nil
+		}
+		// Final fallback: search by exact-name query and take first result.
+		cards, err3 := c.Search(ctx, "!\""+name+"\"")
+		if err3 == nil && len(cards) > 0 {
+			return cards[0], nil
+		}
+	}
+	return Card{}, err
 }
 
 type cardPayload struct {
@@ -164,7 +179,13 @@ type cardFacePayload struct {
 func (p cardPayload) toCard() Card {
 	thumb, grid := imageURIs(p.ImageURIs)
 	if thumb == "" && grid == "" && len(p.CardFaces) > 0 {
-		thumb, grid = imageURIs(p.CardFaces[0].ImageURIs)
+		for _, face := range p.CardFaces {
+			t, g := imageURIs(face.ImageURIs)
+			if t != "" || g != "" {
+				thumb, grid = t, g
+				break
+			}
+		}
 	}
 	colors := p.Colors
 	if colors == nil {
@@ -189,9 +210,15 @@ func imageURIs(m map[string]string) (thumb, grid string) {
 		return "", ""
 	}
 	thumb = m["small"]
+	if thumb == "" {
+		thumb = m["normal"]
+	}
 	grid = m["normal"]
 	if grid == "" {
 		grid = m["large"]
+	}
+	if grid == "" {
+		grid = m["small"]
 	}
 	return thumb, grid
 }

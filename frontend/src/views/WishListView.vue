@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api, type ScryfallCard, type WantRow, type WishList } from "../api/client";
 import CardThumb from "../components/CardThumb.vue";
@@ -16,6 +16,10 @@ const message = ref("");
 const searchQ = ref("");
 const results = ref<ScryfallCard[]>([]);
 const addQty = ref(1);
+const viewMode = ref<"list" | "grid">("list");
+const gridCols = ref<3 | 5>(3);
+const groupBy = ref<"none" | "color" | "type" | "cmc">("none");
+const sortBy = ref<"name" | "cmc">("name");
 
 async function load() {
   loading.value = true;
@@ -35,6 +39,54 @@ function wantFor(key: string) {
   return wantRows.value.find((r) => r.nameKey === key);
 }
 
+function colorGroup(c: { colors?: string[]; typeLine?: string }) {
+  const tl = (c.typeLine || "").toLowerCase();
+  if (tl.includes("land")) return "Land";
+  const colors = c.colors || [];
+  if (colors.length === 0) return "Incolor";
+  if (colors.length > 1) return "Multicolor";
+  const map: Record<string, string> = { W: "Branco (W)", U: "Azul (U)", B: "Preto (B)", R: "Vermelho (R)", G: "Verde (G)" };
+  return map[colors[0]] || colors[0];
+}
+function typeGroup(c: { typeLine?: string }) {
+  const tl = (c.typeLine || "");
+  const types = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Land", "Battle"];
+  for (const t of types) if (tl.includes(t)) return t;
+  return tl ? "Outro" : "Sem tipo";
+}
+function cmcGroup(c: { cmc?: number | null }) {
+  if (c.cmc === undefined || c.cmc === null || Number.isNaN(c.cmc as any)) return "CMC ?";
+  return `CMC ${Math.floor(Number(c.cmc))}`;
+}
+const grouped = computed(() => {
+  const cards = [...(list.value?.cards || [])].sort((a: any, b: any) => {
+    if (sortBy.value === "cmc") {
+      const ca = a.cmc ?? 999; const cb = b.cmc ?? 999;
+      if (ca !== cb) return ca - cb;
+    }
+    return (a.nameEn || "").localeCompare(b.nameEn || "");
+  });
+  if (groupBy.value === "none") return [{ key: "", cards }];
+  const map = new Map<string, any[]>();
+  for (const c of cards as any[]) {
+    let key = "";
+    if (groupBy.value === "color") key = colorGroup(c);
+    else if (groupBy.value === "type") key = typeGroup(c);
+    else if (groupBy.value === "cmc") key = cmcGroup(c);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(c);
+  }
+  const keys = [...map.keys()].sort((a,b) => {
+    if (groupBy.value === "cmc") {
+      const na = a === "CMC ?" ? 999 : Number(a.replace("CMC ",""));
+      const nb = b === "CMC ?" ? 999 : Number(b.replace("CMC ",""));
+      return na-nb;
+    }
+    return a.localeCompare(b);
+  });
+  return keys.map((key) => ({ key, cards: map.get(key)! }));
+});
+
 async function search() {
   if (!searchQ.value.trim()) {
     results.value = [];
@@ -49,7 +101,7 @@ async function search() {
 
 async function addCard(card: ScryfallCard) {
   try {
-    await api.addWishCard(id, { nameEn: card.name, quantity: addQty.value || 1 });
+    await api.addWishCard(id, { nameEn: card.name, quantity: addQty.value || 1, imageSmall: card.imageThumb, cmc: card.cmc, colors: card.colors, typeLine: card.typeLine });
     message.value = `${card.name} adicionada`;
     searchQ.value = "";
     results.value = [];
@@ -115,9 +167,39 @@ onMounted(load);
         </ul>
       </UCard>
 
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Cartas</h3></template>
-        <div class="overflow-x-auto">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="text-sm font-medium text-slate-700">Exibição:</span>
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+          <button type="button" data-testid="view-list" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'list' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'list'">Lista</button>
+          <button type="button" data-testid="view-grid" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'grid' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'grid'">Cards</button>
+        </div>
+        <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
+          <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option :value="3">3</option>
+            <option :value="5">5</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-700">Agrupar
+          <select v-model="groupBy" data-testid="group-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option value="none">Nenhum</option>
+            <option value="color">Cor</option>
+            <option value="type">Tipo</option>
+            <option value="cmc">CMC</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-700">Ordenar
+          <select v-model="sortBy" data-testid="sort-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option value="name">Nome</option>
+            <option value="cmc">CMC</option>
+          </select>
+        </label>
+      </div>
+
+      <UCard v-for="(group, gi) in grouped" :key="group.key || 'all-'+gi">
+        <template #header>
+          <h3 class="text-base font-semibold text-slate-900">{{ group.key || 'Cartas' }} <span class="text-sm font-normal text-slate-500">({{ group.cards.length }})</span></h3>
+        </template>
+        <div v-if="viewMode === 'list'" class="overflow-x-auto">
           <table class="min-w-full text-sm">
             <thead>
               <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -129,7 +211,7 @@ onMounted(load);
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="c in list.cards" :key="c.id">
+              <tr v-for="c in group.cards" :key="c.id">
                 <td class="px-3 py-2"><CardThumb :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" :size="32" /></td>
                 <td class="px-3 py-2 font-medium text-slate-900">{{ c.nameEn }}</td>
                 <td class="px-3 py-2">
@@ -147,11 +229,36 @@ onMounted(load);
                   <UButton size="xs" color="error" variant="ghost" @click="removeCard(c.id, c.nameEn)">Remover</UButton>
                 </td>
               </tr>
-              <tr v-if="list.cards.length === 0">
+              <tr v-if="group.cards.length === 0">
                 <td colspan="5" class="px-3 py-8 text-center text-sm text-slate-500">Nenhuma carta ainda.</td>
               </tr>
             </tbody>
           </table>
+        </div>
+        <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
+          <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+            <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
+              <img v-if="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
+              <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">sem imagem</div>
+            </div>
+            <div class="mt-2 min-h-[2.5rem] text-sm font-medium leading-tight text-slate-900">{{ c.nameEn }}</div>
+            <div class="mt-2 flex items-center gap-2">
+              <label class="text-xs text-slate-500">Qtd</label>
+              <input type="number" min="1" :value="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c.id, Number(($event.target as HTMLInputElement).value))" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-sm" />
+            </div>
+            <div class="mt-2 text-xs text-slate-600">
+              <template v-if="wantFor(c.nameKey)">
+                {{ wantFor(c.nameKey)!.owned }}/{{ wantFor(c.nameKey)!.needed }}
+                <span v-if="wantFor(c.nameKey)!.missing > 0" class="text-red-700"> (faltam {{ wantFor(c.nameKey)!.missing }})</span>
+                <span v-else class="text-green-700"> (complete)</span>
+              </template>
+              <span v-else class="text-slate-400">-</span>
+            </div>
+            <div class="mt-2">
+              <UButton size="xs" color="error" variant="ghost" block @click="removeCard(c.id, c.nameEn)">Remover</UButton>
+            </div>
+          </div>
+          <div v-if="group.cards.length === 0" class="col-span-full px-3 py-8 text-center text-sm text-slate-500">Nenhuma carta ainda.</div>
         </div>
       </UCard>
     </template>

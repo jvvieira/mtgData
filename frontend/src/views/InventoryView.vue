@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { api, type InventoryItem, type Location, type ScryfallCard } from "../api/client";
 import CardThumb from "../components/CardThumb.vue";
 
@@ -32,6 +32,62 @@ const addQty = ref(1);
 const addCondition = ref("");
 const addLanguage = ref("");
 const message = ref("");
+const viewMode = ref<"list" | "grid">("list");
+const gridCols = ref<3 | 5>(3);
+const groupBy = ref<"none" | "color" | "type" | "cmc">("none");
+const sortBy = ref<"name" | "cmc">("name");
+
+function colorGroup(c: { colors?: string[]; typeLine?: string; color?: string }) {
+  const tl = (c.typeLine || "").toLowerCase();
+  if (tl.includes("land") || c.color === "L") return "Land";
+  const colors = c.colors && c.colors.length ? c.colors : (c.color && c.color !== "M" && c.color !== "C" && c.color !== "L" ? [c.color] : []);
+  if (c.color === "C" || colors.length === 0) return c.color === "C" ? "Incolor" : (c.color === "M" ? "Multicolor" : "Incolor");
+  if (colors.length > 1) return "Multicolor";
+  const map: Record<string, string> = { W: "Branco (W)", U: "Azul (U)", B: "Preto (B)", R: "Vermelho (R)", G: "Verde (G)" };
+  return map[colors[0]] || colors[0];
+}
+function typeGroup(c: { typeLine?: string }) {
+  const tl = (c.typeLine || "");
+  const types = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Land", "Battle"];
+  for (const t of types) if (tl.includes(t)) return t;
+  return tl ? "Outro" : "Sem tipo";
+}
+function cmcGroup(c: { cmc?: number | null }) {
+  if (c.cmc === undefined || c.cmc === null || Number.isNaN(c.cmc as any)) return "CMC ?";
+  return `CMC ${Math.floor(Number(c.cmc))}`;
+}
+const sortedRows = computed(() => {
+  const cards = [...rows.value];
+  return cards.sort((a, b) => {
+    if (sortBy.value === "cmc") {
+      const ca = a.cmc ?? 999; const cb = b.cmc ?? 999;
+      if (ca !== cb) return ca - cb;
+    }
+    return (a.nameEn || "").localeCompare(b.nameEn || "");
+  });
+});
+const grouped = computed(() => {
+  const cards = sortedRows.value;
+  if (groupBy.value === "none") return [{ key: "", cards }];
+  const map = new Map<string, InventoryItem[]>();
+  for (const c of cards) {
+    let key = "";
+    if (groupBy.value === "color") key = colorGroup(c);
+    else if (groupBy.value === "type") key = typeGroup(c);
+    else if (groupBy.value === "cmc") key = cmcGroup(c);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(c);
+  }
+  const keys = [...map.keys()].sort((a,b) => {
+    if (groupBy.value === "cmc") {
+      const na = a === "CMC ?" ? 999 : Number(a.replace("CMC ",""));
+      const nb = b === "CMC ?" ? 999 : Number(b.replace("CMC ",""));
+      return na-nb;
+    }
+    return a.localeCompare(b);
+  });
+  return keys.map((key) => ({ key, cards: map.get(key)! }));
+});
 
 let debounceTimer: number | undefined;
 
@@ -236,33 +292,83 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
         <UInput data-testid="filter-maxcmc" v-model="maxCmc" placeholder="CMC max" class="w-24" />
       </div>
 
-      <div class="mt-4 overflow-x-auto">
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <span class="text-sm font-medium text-slate-700">Exibição:</span>
+        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+          <button type="button" data-testid="view-list" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'list' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'list'">Lista</button>
+          <button type="button" data-testid="view-grid" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'grid' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'grid'">Cards</button>
+        </div>
+        <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
+          <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option :value="3">3</option>
+            <option :value="5">5</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-700">Agrupar
+          <select v-model="groupBy" data-testid="group-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option value="none">Nenhum</option>
+            <option value="color">Cor</option>
+            <option value="type">Tipo</option>
+            <option value="cmc">CMC</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-700">Ordenar
+          <select v-model="sortBy" data-testid="sort-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+            <option value="name">Nome</option>
+            <option value="cmc">CMC</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="mt-4">
         <div v-if="loading" class="py-8 text-sm text-slate-500">Carregando...</div>
-        <table v-else class="min-w-full text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th class="px-3 py-3">Img</th>
-              <th data-testid="sort-name" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('name')">Nome (EN){{ sortMark('name') }}</th>
-              <th data-testid="sort-color" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('color')">Cor{{ sortMark('color') }}</th>
-              <th data-testid="sort-set" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('set')">Edição{{ sortMark('set') }}</th>
-              <th data-testid="sort-quantity" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('quantity')">Qtd{{ sortMark('quantity') }}</th>
-              <th data-testid="sort-cmc" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('cmc')">CMC{{ sortMark('cmc') }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="it in rows" :key="it.id" @click="selected = it" class="cursor-pointer hover:bg-slate-50">
-              <td class="px-3 py-2"><CardThumb :src="it.imageSmall" :alt="it.nameEn" /></td>
-              <td class="px-3 py-2 font-medium text-slate-900">{{ it.nameEn }}</td>
-              <td class="px-3 py-2 text-slate-600">{{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '-' }}</td>
-              <td class="px-3 py-2"><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{{ it.setCode?.toUpperCase() }}</span></td>
-              <td class="px-3 py-2 text-slate-700">{{ it.quantity }}</td>
-              <td class="px-3 py-2 text-slate-600">{{ it.cmc ?? '-' }}</td>
-            </tr>
-            <tr v-if="rows.length === 0">
-              <td colspan="6" class="px-3 py-8 text-center text-slate-500">Nenhuma carta encontrada.</td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-else>
+          <div v-for="(group, gi) in grouped" :key="group.key || 'all-'+gi" class="mb-6 last:mb-0">
+            <h4 v-if="group.key" class="mb-2 text-sm font-semibold text-slate-700">{{ group.key }} <span class="font-normal text-slate-500">({{ group.cards.length }})</span></h4>
+            <div v-if="viewMode === 'list'" class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-3">Img</th>
+                    <th data-testid="sort-name" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('name')">Nome (EN){{ sortMark('name') }}</th>
+                    <th data-testid="sort-color" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('color')">Cor{{ sortMark('color') }}</th>
+                    <th data-testid="sort-set" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('set')">Edição{{ sortMark('set') }}</th>
+                    <th data-testid="sort-quantity" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('quantity')">Qtd{{ sortMark('quantity') }}</th>
+                    <th data-testid="sort-cmc" class="cursor-pointer px-3 py-3 select-none" @click="toggleSort('cmc')">CMC{{ sortMark('cmc') }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr v-for="it in group.cards" :key="it.id" @click="selected = it" class="cursor-pointer hover:bg-slate-50">
+                    <td class="px-3 py-2"><CardThumb :src="it.imageSmall" :alt="it.nameEn" /></td>
+                    <td class="px-3 py-2 font-medium text-slate-900">{{ it.nameEn }}</td>
+                    <td class="px-3 py-2 text-slate-600">{{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '-' }}</td>
+                    <td class="px-3 py-2"><span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{{ it.setCode?.toUpperCase() }}</span></td>
+                    <td class="px-3 py-2 text-slate-700">{{ it.quantity }}</td>
+                    <td class="px-3 py-2 text-slate-600">{{ it.cmc ?? '-' }}</td>
+                  </tr>
+                  <tr v-if="group.cards.length === 0">
+                    <td colspan="6" class="px-3 py-8 text-center text-slate-500">Nenhuma carta encontrada.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
+              <button v-for="it in group.cards" :key="it.id" type="button" class="rounded-xl border border-slate-200 bg-white p-2 text-left shadow-sm hover:border-green-300" @click="selected = it">
+                <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
+                  <img v-if="it.imageSmall || it.imageNormal" :src="it.imageSmall || it.imageNormal" :alt="it.nameEn" loading="lazy" class="h-full w-full object-cover" />
+                  <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">sem imagem</div>
+                </div>
+                <div class="mt-2 min-h-[2.5rem] text-sm font-medium leading-tight text-slate-900">{{ it.nameEn }}</div>
+                <div class="mt-1 flex items-center justify-between gap-2 text-xs text-slate-600">
+                  <span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{{ it.setCode?.toUpperCase() }}</span>
+                  <span>Qtd {{ it.quantity }}</span>
+                </div>
+                <div class="mt-1 text-xs text-slate-500">CMC {{ it.cmc ?? '-' }} · {{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '-' }}</div>
+              </button>
+              <div v-if="group.cards.length === 0" class="col-span-full px-3 py-8 text-center text-sm text-slate-500">Nenhuma carta encontrada.</div>
+            </div>
+          </div>
+        </template>
       </div>
     </UCard>
 

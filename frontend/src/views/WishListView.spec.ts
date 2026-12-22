@@ -67,6 +67,6 @@ describe("WishListView", () => {
     await flushPromises();
     await w.find('[data-testid="add-result-0"]').trigger("click");
     await flushPromises();
-    expect(addWishCard).toHaveBeenCalledWith("w1", { nameEn: "Brainstorm", quantity: 1 });
+    expect(addWishCard).toHaveBeenCalledWith("w1", { nameEn: "Brainstorm", quantity: 1, imageSmall: "", cmc: 1, colors: ["U"], typeLine: "Instant" });
   });
 });

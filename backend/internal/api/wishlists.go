@@ -22,9 +22,12 @@ type wishListPatch struct {
 	Name *string `json:"name"`
 }
 type wishCardInput struct {
-	NameEN     string `json:"nameEn"`
-	Quantity   int    `json:"quantity"`
-	ImageSmall string `json:"imageSmall"`
+	NameEN     string   `json:"nameEn"`
+	Quantity   int      `json:"quantity"`
+	ImageSmall string   `json:"imageSmall"`
+	CMC        *float64 `json:"cmc"`
+	Colors     []string `json:"colors"`
+	TypeLine   string   `json:"typeLine"`
 }
 type wishCardPatch struct {
 	Quantity *int `json:"quantity"`
@@ -155,7 +158,7 @@ func (h *Handlers) addWishCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "quantity must be >= 1")
 		return
 	}
-	card := domain.WishCard{ID: newID(), NameEN: name, NameKey: cardname.Key(name), Quantity: in.Quantity, ImageSmall: in.ImageSmall}
+	card := domain.WishCard{ID: newID(), NameEN: name, NameKey: cardname.Key(name), Quantity: in.Quantity, ImageSmall: strings.TrimSpace(in.ImageSmall), CMC: in.CMC, Colors: append([]string{}, in.Colors...), TypeLine: strings.TrimSpace(in.TypeLine)}
 	err := h.WishLists.Update(func(lists []domain.WishList) ([]domain.WishList, error) {
 		for i := range lists {
 			if lists[i].ID == id {

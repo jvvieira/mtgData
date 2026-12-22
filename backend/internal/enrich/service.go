@@ -24,7 +24,7 @@ func New(items *store.File[domain.InventoryItem], decks *store.File[domain.Deck]
 func (s *Service) EnrichInventory(ctx context.Context) (enriched, remaining int, err error) {
 	err = s.items.Update(func(items []domain.InventoryItem) ([]domain.InventoryItem, error) {
 		for i := range items {
-			if items[i].Enriched {
+			if items[i].Enriched && strings.TrimSpace(items[i].ImageSmall) != "" && strings.TrimSpace(items[i].TypeLine) != "" {
 				continue
 			}
 			card, ok := s.lookupInventory(ctx, items[i])
@@ -66,8 +66,12 @@ func applyCardToItem(it *domain.InventoryItem, c scryfall.Card) {
 	cmc := c.CMC
 	it.CMC = &cmc
 	it.Colors = append([]string{}, c.Colors...)
-	it.ImageSmall = c.ImageThumb
-	it.ImageNormal = c.ImageGrid
+	if c.ImageThumb != "" {
+		it.ImageSmall = c.ImageThumb
+	}
+	if c.ImageGrid != "" {
+		it.ImageNormal = c.ImageGrid
+	}
 	if c.Rarity != "" {
 		it.Rarity = c.Rarity
 	}
@@ -95,7 +99,7 @@ func (s *Service) ResolveDeckCards(ctx context.Context) (resolved, remaining int
 		for di := range decks {
 			for ci := range decks[di].Cards {
 				card := decks[di].Cards[ci]
-				if strings.TrimSpace(card.ImageSmall) != "" {
+				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil {
 					continue
 				}
 				name := strings.TrimSpace(card.NameEN)
@@ -119,7 +123,15 @@ func (s *Service) ResolveDeckCards(ctx context.Context) (resolved, remaining int
 					remaining++
 					continue
 				}
-				decks[di].Cards[ci].ImageSmall = cached.ImageThumb
+				if cached.ImageThumb != "" {
+					decks[di].Cards[ci].ImageSmall = cached.ImageThumb
+				}
+				cmc := cached.CMC
+				decks[di].Cards[ci].CMC = &cmc
+				decks[di].Cards[ci].Colors = append([]string{}, cached.Colors...)
+				if cached.TypeLine != "" {
+					decks[di].Cards[ci].TypeLine = cached.TypeLine
+				}
 				if cached.Name != "" {
 					decks[di].Cards[ci].NameEN = cached.Name
 					decks[di].Cards[ci].NameKey = cardname.Key(cached.Name)
@@ -140,7 +152,7 @@ func (s *Service) ResolveWishCards(ctx context.Context) (resolved, remaining int
 		for li := range lists {
 			for ci := range lists[li].Cards {
 				card := lists[li].Cards[ci]
-				if strings.TrimSpace(card.ImageSmall) != "" {
+				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil {
 					continue
 				}
 				name := strings.TrimSpace(card.NameEN)
@@ -164,7 +176,15 @@ func (s *Service) ResolveWishCards(ctx context.Context) (resolved, remaining int
 					remaining++
 					continue
 				}
-				lists[li].Cards[ci].ImageSmall = cached.ImageThumb
+				if cached.ImageThumb != "" {
+					lists[li].Cards[ci].ImageSmall = cached.ImageThumb
+				}
+				cmc := cached.CMC
+				lists[li].Cards[ci].CMC = &cmc
+				lists[li].Cards[ci].Colors = append([]string{}, cached.Colors...)
+				if cached.TypeLine != "" {
+					lists[li].Cards[ci].TypeLine = cached.TypeLine
+				}
 				if cached.Name != "" {
 					lists[li].Cards[ci].NameEN = cached.Name
 					lists[li].Cards[ci].NameKey = cardname.Key(cached.Name)

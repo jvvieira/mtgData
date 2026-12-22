@@ -37,6 +37,12 @@ func TestCardBySetNumberMapsFieldsAndImages(t *testing.T) {
 		if r.URL.Path != "/cards/arb/17" {
 			t.Fatalf("path=%s", r.URL.Path)
 		}
+		if ua := r.Header.Get("User-Agent"); ua == "" {
+			t.Fatalf("missing User-Agent")
+		}
+		if accept := r.Header.Get("Accept"); accept == "" {
+			t.Fatalf("missing Accept")
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": "abc", "name": "Architects of Will", "set": "arb", "collector_number": "17",
 			"cmc": 4.0, "colors": []string{"U", "B", "R"}, "rarity": "common",

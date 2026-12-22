@@ -3,9 +3,13 @@ import { computed } from "vue";
 import type { WantRow } from "../api/client";
 import CardThumb from "./CardThumb.vue";
 
-const props = defineProps<{ rows: WantRow[] }>();
+const props = defineProps<{ rows: WantRow[]; selectable?: boolean; selectedKeys?: string[] }>();
+const emit = defineEmits<{ (e: "toggle", key: string, checked: boolean): void }>();
 
 const visible = computed(() => props.rows || []);
+function isSelected(key: string) {
+  return (props.selectedKeys || []).includes(key);
+}
 </script>
 
 <template>
@@ -13,6 +17,7 @@ const visible = computed(() => props.rows || []);
     <table class="min-w-full text-sm">
       <thead>
         <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <th v-if="selectable" class="px-3 py-3">Sel.</th>
           <th class="px-3 py-3">Img</th>
           <th class="px-3 py-3">Nome</th>
           <th class="px-3 py-3">Progresso</th>
@@ -22,6 +27,15 @@ const visible = computed(() => props.rows || []);
       </thead>
       <tbody class="divide-y divide-slate-100">
         <tr v-for="r in visible" :key="r.nameKey" :data-testid="'want-' + r.nameKey">
+          <td v-if="selectable" class="px-3 py-2">
+            <input
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-green-600"
+              :disabled="r.missing <= 0"
+              :checked="isSelected(r.nameKey)"
+              @change="emit('toggle', r.nameKey, ($event.target as HTMLInputElement).checked)"
+            />
+          </td>
           <td class="px-3 py-2"><CardThumb :src="r.imageSmall" :alt="r.nameEn" :size="32" /></td>
           <td class="px-3 py-2 font-medium text-slate-900">
             {{ r.nameEn }}
@@ -40,7 +54,7 @@ const visible = computed(() => props.rows || []);
           </td>
         </tr>
         <tr v-if="visible.length === 0">
-          <td colspan="5" class="px-3 py-8 text-center text-sm text-slate-500">Nada para mostrar.</td>
+          <td :colspan="selectable ? 6 : 5" class="px-3 py-8 text-center text-sm text-slate-500">Nada para mostrar.</td>
         </tr>
       </tbody>
     </table>
