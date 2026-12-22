@@ -22,12 +22,16 @@ type wishListPatch struct {
 	Name *string `json:"name"`
 }
 type wishCardInput struct {
-	NameEN     string   `json:"nameEn"`
-	Quantity   int      `json:"quantity"`
-	ImageSmall string   `json:"imageSmall"`
-	CMC        *float64 `json:"cmc"`
-	Colors     []string `json:"colors"`
-	TypeLine   string   `json:"typeLine"`
+	ScryfallID      string   `json:"scryfallId"`
+	OracleID        string   `json:"oracleId"`
+	NameEN          string   `json:"nameEn"`
+	SetCode         string   `json:"setCode"`
+	CollectorNumber string   `json:"collectorNumber"`
+	Quantity        int      `json:"quantity"`
+	ImageSmall      string   `json:"imageSmall"`
+	CMC             *float64 `json:"cmc"`
+	Colors          []string `json:"colors"`
+	TypeLine        string   `json:"typeLine"`
 }
 type wishCardPatch struct {
 	Quantity *int `json:"quantity"`
@@ -158,7 +162,20 @@ func (h *Handlers) addWishCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "quantity must be >= 1")
 		return
 	}
-	card := domain.WishCard{ID: newID(), NameEN: name, NameKey: cardname.Key(name), Quantity: in.Quantity, ImageSmall: strings.TrimSpace(in.ImageSmall), CMC: in.CMC, Colors: append([]string{}, in.Colors...), TypeLine: strings.TrimSpace(in.TypeLine)}
+	card := domain.WishCard{
+		ID:              newID(),
+		ScryfallID:      strings.TrimSpace(in.ScryfallID),
+		OracleID:        strings.TrimSpace(in.OracleID),
+		NameEN:          name,
+		NameKey:         cardname.Key(name),
+		SetCode:         strings.TrimSpace(in.SetCode),
+		CollectorNumber: strings.TrimSpace(in.CollectorNumber),
+		Quantity:        in.Quantity,
+		ImageSmall:      strings.TrimSpace(in.ImageSmall),
+		CMC:             in.CMC,
+		Colors:          append([]string{}, in.Colors...),
+		TypeLine:        strings.TrimSpace(in.TypeLine),
+	}
 	err := h.WishLists.Update(func(lists []domain.WishList) ([]domain.WishList, error) {
 		for i := range lists {
 			if lists[i].ID == id {

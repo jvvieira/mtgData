@@ -109,6 +109,34 @@ func TestAddManualItemIsEnriched(t *testing.T) {
 	}
 }
 
+func TestAddManualItemStoresPrintingAndOracleID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "print-1", "oracle_id": "oracle-1", "name": "Lightning Bolt",
+			"set": "lea", "collector_number": "161", "cmc": 1.0,
+			"colors": []string{"R"}, "rarity": "common", "type_line": "Instant",
+		})
+	}))
+	defer srv.Close()
+	_, items, _, r := newItemsTestRouter(t, srv.URL)
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/locations/loc1/items",
+		bytes.NewBufferString(`{"setCode":"lea","collectorNumber":"161","quantity":1}`)))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var item domain.InventoryItem
+	_ = json.Unmarshal(rec.Body.Bytes(), &item)
+	if item.ScryfallID != "print-1" || item.OracleID != "oracle-1" {
+		t.Fatalf("item = %+v", item)
+	}
+	stored, _ := items.Read()
+	if len(stored) != 1 || stored[0].OracleID != "oracle-1" {
+		t.Fatalf("stored = %+v", stored)
+	}
+}
+
 func TestPatchManualItemQuantityAndLocation(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
