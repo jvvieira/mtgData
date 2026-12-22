@@ -32,6 +32,26 @@ func TestAutocompleteParsesNames(t *testing.T) {
 	}
 }
 
+func TestCardBySetNumberMapsOracleID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "print-1", "oracle_id": "oracle-1", "name": "Lightning Bolt",
+			"set": "lea", "collector_number": "161", "cmc": 1.0,
+			"colors": []string{"R"}, "rarity": "common", "type_line": "Instant",
+		})
+	}))
+	defer srv.Close()
+
+	c := NewHTTP(srv.URL)
+	card, err := c.CardBySetNumber(context.Background(), "lea", "161")
+	if err != nil {
+		t.Fatalf("CardBySetNumber: %v", err)
+	}
+	if card.ID != "print-1" || card.OracleID != "oracle-1" {
+		t.Fatalf("card = %+v, want ID print-1 OracleID oracle-1", card)
+	}
+}
+
 func TestCardBySetNumberMapsFieldsAndImages(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/cards/arb/17" {
