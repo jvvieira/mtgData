@@ -14,11 +14,12 @@ de carta e produz a want list.
 - Importação de CSV Delver Lens por local; adição/edição/remoção de itens manuais.
 - Busca/filtro/ordenação/paginação do inventário e imagens (Scryfall, cache local).
 - Decks por texto colado (nome/pool exclusivo|compartilhado) e edição manual de cartas.
-- Want por deck e want geral consolidada (decks exclusivos somam, compartilhados contam pelo máximo).
+- Want por deck e want geral consolidada por identidade Oracle (`oracle_id`), com fallback por nome para registros legados.
 - Wish lists nomeadas com progresso "tenho/falta".
 
 ## Regras de negócio
 
+- **Identidade da carta**: itens de inventário e cartas de deck/wish list guardam o `id` da impressão no Scryfall (`scryfallId`, com set/número de colecionador) e o `oracle_id` (`oracleId`); a want usa `oracleId`, então ter a carta em qualquer edição abate a necessidade. Registros antigos sem `oracleId` usam a comparação normalizada por nome até o enriquecimento preencher os IDs (`POST /api/enrichment`).
 - **Nome da carta**: comparação normalizada (caixa, acentos, espaços); carta dupla usa a face da esquerda (`A // B` → `A`).
 - **Pool de deck**: `exclusive` soma a demanda entre decks; `shared` usa o máximo entre decks compartilhados. Want geral = soma(exclusivos) + max(compartilhados), depois subtrai o que você tem.
 - **Básicos/tokens**: por padrão fora da want de decks/geral; toggle `incluir básicos/tokens` os inclui. Wish list sempre conta básicos/tokens.

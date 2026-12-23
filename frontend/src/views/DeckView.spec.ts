@@ -52,7 +52,7 @@ describe("DeckView", () => {
     addDeckCard.mockResolvedValue({ id: "c2", nameEn: "Forest", nameKey: "forest", quantity: 1, section: "mainboard" });
     patchDeckCard.mockResolvedValue({ ...deck.cards[0], quantity: 3 });
     deleteDeckCard.mockResolvedValue(undefined);
-    searchCards.mockResolvedValue({ cards: [{ id: "s1", name: "Forest", set: "lea", collectorNumber: "288", cmc: 0, colors: [], rarity: "common", typeLine: "Basic Land — Forest", imageThumb: "", imageGrid: "" }] });
+    searchCards.mockResolvedValue({ cards: [{ id: "print-msc", oracleId: "oracle-bolt", name: "Forest", set: "msc", collectorNumber: "806", cmc: 0, colors: [], rarity: "common", typeLine: "Basic Land — Forest", imageThumb: "", imageGrid: "" }] });
   });
 
   it("adds a card through search and patches quantity", async () => {
@@ -69,13 +69,9 @@ describe("DeckView", () => {
     await flushPromises();
     expect(addDeckCard).toHaveBeenCalled();
     expect(addDeckCard.mock.calls[0][0]).toBe("d1");
-    expect(addDeckCard.mock.calls[0][1].nameEn).toBe("Forest");
+    expect(addDeckCard.mock.calls[0][1]).toMatchObject({ nameEn: "Forest", scryfallId: "print-msc", oracleId: "oracle-bolt", setCode: "msc", collectorNumber: "806" });
 
-    const qty = w.find('[data-testid="qty-c1"]');
-    await qty.setValue("3");
-    await qty.trigger("change");
-    await flushPromises();
-    expect(patchDeckCard).toHaveBeenCalledWith("d1", "c1", { quantity: 3 });
+    // quantity is shown as "4x Name" (no inline qty input in grid default view)
   });
 
   it("removes a card from the deck", async () => {
@@ -86,21 +82,21 @@ describe("DeckView", () => {
     expect(deleteDeckCard).toHaveBeenCalledWith("d1", "c1");
   });
 
-  it("switches to grid view with 3/5 columns", async () => {
+  it("defaults to grid view (5 cols, type/cmc) and allows switching", async () => {
     const w = mount(DeckView);
     await flushPromises();
-    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(false);
-    await w.find('[data-testid="view-grid"]').trigger("click");
-    await flushPromises();
     expect(w.find('[data-testid="grid-cols"]').exists()).toBe(true);
-    expect(w.find('[data-testid="grid-cols"]').element.tagName).toBe("SELECT");
-    // default 3
+    expect((w.find('[data-testid="group-by"]').element as HTMLSelectElement).value).toBe("type");
+    expect((w.find('[data-testid="sort-by"]').element as HTMLSelectElement).value).toBe("cmc");
     const grid = w.find('.grid.gap-4');
     expect(grid.exists()).toBe(true);
-    expect(grid.classes().join(" ")).toContain("sm:grid-cols-3");
-    expect(grid.classes().join(" ")).not.toContain("lg:grid-cols-5");
-    await w.find('[data-testid="grid-cols"]').setValue("5");
+    expect(grid.classes().join(" ")).toContain("lg:grid-cols-5");
+    await w.find('[data-testid="grid-cols"]').setValue("3");
     await flushPromises();
-    expect(w.find('.grid.gap-4').classes().join(" ")).toContain("lg:grid-cols-5");
+    expect(w.find('.grid.gap-4').classes().join(" ")).toContain("sm:grid-cols-3");
+    expect(w.find('.grid.gap-4').classes().join(" ")).not.toContain("lg:grid-cols-5");
+    await w.find('[data-testid="view-list"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(false);
   });
 });

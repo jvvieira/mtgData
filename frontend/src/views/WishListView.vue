@@ -101,7 +101,7 @@ async function search() {
 
 async function addCard(card: ScryfallCard) {
   try {
-    await api.addWishCard(id, { nameEn: card.name, quantity: addQty.value || 1, imageSmall: card.imageThumb, cmc: card.cmc, colors: card.colors, typeLine: card.typeLine });
+    await api.addWishCard(id, { scryfallId: card.id, oracleId: card.oracleId, nameEn: card.name, setCode: card.set, collectorNumber: card.collectorNumber, quantity: addQty.value || 1, imageSmall: card.imageThumb, cmc: card.cmc, colors: card.colors, typeLine: card.typeLine });
     message.value = `${card.name} adicionada`;
     searchQ.value = "";
     results.value = [];

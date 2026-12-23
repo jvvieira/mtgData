@@ -67,12 +67,15 @@ async function addSelectedToFolder() {
     for (const r of selected) {
       try {
         const res = await api.searchCards(r.nameEn);
-        const card = res.cards[0];
+        const needle = r.nameEn.trim().toLowerCase();
+        const card = res.cards.find((c) => c.name.trim().toLowerCase() === needle) || res.cards[0];
         if (!card) {
           failures.push(`${r.nameEn}: não encontrada no Scryfall`);
           continue;
         }
         await api.addItem(targetLocationId.value, {
+          scryfallId: card.id,
+          oracleId: card.oracleId,
           setCode: card.set,
           collectorNumber: card.collectorNumber,
           quantity: r.missing,

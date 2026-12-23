@@ -171,6 +171,8 @@ async function addManual(card: ScryfallCard) {
   }
   try {
     await api.addItem(addLocationId.value, {
+      scryfallId: card.id,
+      oracleId: card.oracleId,
       setCode: card.set,
       collectorNumber: card.collectorNumber,
       quantity: addQty.value || 1,
