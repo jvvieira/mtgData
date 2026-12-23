@@ -549,7 +549,7 @@ func validFormat(format string) bool {
 
 func validSection(section string) bool {
 	switch section {
-	case "commander", "mainboard", "sideboard", "maybeboard", "considering":
+	case "commander", "commandante", "mainboard", "sideboard", "maybeboard", "considering":
 		return true
 	default:
 		return false

@@ -30,7 +30,7 @@ const groupBy = ref<"type" | "color" | "cmc" | "name">("type");
 const sortBy = ref<"name" | "cmc">("cmc");
 
 const SECTIONS = ["comandante", "mainboard", "sideboard"];
-const SECTION_LABELS: Record<string, string> = { comandante: "Comandante", mainboard: "Mainboard", sideboard: "Sideboard" };
+const SECTION_LABELS: Record<string, string> = { commander: "Comandante", commandante: "Comandante", mainboard: "Mainboard", sideboard: "Sideboard" };
 
 function colorGroup(c: { colors?: string[]; typeLine?: string }) {
   const tl = (c.typeLine || "").toLowerCase();
@@ -320,7 +320,7 @@ onMounted(load);
           <div class="mt-3 flex flex-wrap items-end gap-3">
             <label class="text-sm text-slate-700">Seção
               <select v-model="addSection" data-testid="add-section" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="commandante">commandante</option>
+                <option value="comandante">comandante</option>
                 <option value="mainboard">mainboard</option>
                 <option value="sideboard">sideboard</option>
               </select>
