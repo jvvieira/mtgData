@@ -84,12 +84,12 @@ onMounted(load);
       <UCard>
         <template #header><h3 class="text-base font-semibold text-slate-900">Novo deck</h3></template>
         <div class="space-y-4">
-          <div class="flex flex-wrap gap-3">
-            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
+          <div class="grid gap-3 sm:grid-cols-[1fr_220px]">
+            <label class="text-sm text-slate-700">Nome
               <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
             <label class="text-sm text-slate-700">Pool
-              <select v-model="newPool" data-testid="new-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <select v-model="newPool" data-testid="new-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 <option value="exclusive">Exclusivo</option>
                 <option value="shared">Compartilhado</option>
               </select>
