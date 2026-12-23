@@ -165,3 +165,29 @@ func TestForDeckLegacyNameKeyFallback(t *testing.T) {
 		t.Fatalf("rows = %+v, want owned 1 missing 1", rows)
 	}
 }
+
+func TestForDeckMatchesMixedOracleAndLegacyRecords(t *testing.T) {
+	// Deck card has oracleId (resolved), inventory is legacy (no oracleId) -> should count.
+	deck := domain.Deck{ID: "d1", Name: "D", Pool: "exclusive", Cards: []domain.DeckCard{
+		{NameEN: "Lightning Bolt", NameKey: "lightning bolt", OracleID: "oracle-bolt", Quantity: 2},
+	}}
+	items := []domain.InventoryItem{
+		{NameEn: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 1},
+	}
+	rows := ForDeck(deck, items, false)
+	if len(rows) != 1 || rows[0].Owned != 1 || rows[0].Missing != 1 {
+		t.Fatalf("rows = %+v, want owned 1 missing 1", rows)
+	}
+
+	// Inventory has oracleId (newly added), deck card is legacy (no oracleId) -> should count.
+	deck2 := domain.Deck{ID: "d2", Name: "D2", Pool: "exclusive", Cards: []domain.DeckCard{
+		{NameEN: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 2},
+	}}
+	items2 := []domain.InventoryItem{
+		{NameEn: "Lightning Bolt", NameKey: "lightning bolt", OracleID: "oracle-bolt", Quantity: 1},
+	}
+	rows2 := ForDeck(deck2, items2, false)
+	if len(rows2) != 1 || rows2[0].Owned != 1 || rows2[0].Missing != 1 {
+		t.Fatalf("rows2 = %+v, want owned 1 missing 1", rows2)
+	}
+}
