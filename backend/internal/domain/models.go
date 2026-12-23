@@ -61,6 +61,7 @@ type Deck struct {
 	ID        string     `json:"id"`
 	Name      string     `json:"name"`
 	Pool      string     `json:"pool"`
+	Format    string     `json:"format,omitempty"`
 	CreatedAt string     `json:"createdAt"`
 	Cards     []DeckCard `json:"cards"`
 }

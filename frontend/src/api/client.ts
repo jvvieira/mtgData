@@ -56,6 +56,7 @@ export type Deck = {
   id: string;
   name: string;
   pool: "exclusive" | "shared";
+  format?: string;
   createdAt: string;
   cards: DeckCard[];
 };
@@ -126,11 +127,11 @@ export const api = {
     return (await res.json()) as ImportResponse;
   },
   listDecks() { return request<Deck[]>("/api/decks"); },
-  createDeck(body: { name: string; pool: "exclusive" | "shared"; text?: string }) {
+  createDeck(body: { name: string; pool: "exclusive" | "shared"; format?: string; text?: string }) {
     return request<Deck>("/api/decks", { method: "POST", body: JSON.stringify(body) });
   },
   getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); },
-  updateDeck(id: string, body: { name?: string; pool?: "exclusive" | "shared"; text?: string }) {
+  updateDeck(id: string, body: { name?: string; pool?: "exclusive" | "shared"; format?: string; text?: string }) {
     return request<Deck>(`/api/decks/${id}`, { method: "PATCH", body: JSON.stringify(body) });
   },
   deleteDeck(id: string) { return request<void>(`/api/decks/${id}`, { method: "DELETE" }); },

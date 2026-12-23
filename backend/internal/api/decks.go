@@ -18,15 +18,17 @@ var errDeckNotFound = errors.New("deck not found")
 var errDeckCardNotFound = errors.New("deck card not found")
 
 type deckInput struct {
-	Name string `json:"name"`
-	Pool string `json:"pool"`
-	Text string `json:"text"`
+	Name   string `json:"name"`
+	Pool   string `json:"pool"`
+	Format string `json:"format"`
+	Text   string `json:"text"`
 }
 
 type deckPatch struct {
-	Name *string `json:"name"`
-	Pool *string `json:"pool"`
-	Text *string `json:"text"`
+	Name   *string `json:"name"`
+	Pool   *string `json:"pool"`
+	Format *string `json:"format"`
+	Text   *string `json:"text"`
 }
 
 type deckCardInput struct {
@@ -72,6 +74,11 @@ func (h *Handlers) createDeck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "pool must be exclusive or shared")
 		return
 	}
+	format := strings.TrimSpace(in.Format)
+	if !validFormat(format) {
+		writeError(w, http.StatusBadRequest, "invalid format")
+		return
+	}
 
 	cards, warnings, err := deckCardsFromText(in.Text)
 	if err != nil {
@@ -84,6 +91,7 @@ func (h *Handlers) createDeck(w http.ResponseWriter, r *http.Request) {
 		ID:        newID(),
 		Name:      name,
 		Pool:      in.Pool,
+		Format:    format,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 		Cards:     cards,
 	}
@@ -129,6 +137,14 @@ func (h *Handlers) patchDeck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "pool must be exclusive or shared")
 		return
 	}
+	if patch.Format != nil {
+		format := strings.TrimSpace(*patch.Format)
+		if !validFormat(format) {
+			writeError(w, http.StatusBadRequest, "invalid format")
+			return
+		}
+		patch.Format = &format
+	}
 	var replacement []domain.DeckCard
 	if patch.Text != nil {
 		cards, _, err := deckCardsFromText(*patch.Text)
@@ -150,6 +166,9 @@ func (h *Handlers) patchDeck(w http.ResponseWriter, r *http.Request) {
 			}
 			if patch.Pool != nil {
 				decks[i].Pool = *patch.Pool
+			}
+			if patch.Format != nil {
+				decks[i].Format = *patch.Format
 			}
 			if patch.Text != nil {
 				decks[i].Cards = replacement
@@ -517,6 +536,15 @@ func deckCardsFromText(text string) ([]domain.DeckCard, []string, error) {
 
 func validPool(pool string) bool {
 	return pool == "exclusive" || pool == "shared"
+}
+
+func validFormat(format string) bool {
+	switch format {
+	case "", "commander", "standard", "modern", "pioneer", "pauper", "legacy", "vintage", "brawl", "other":
+		return true
+	default:
+		return false
+	}
 }
 
 func validSection(section string) bool {

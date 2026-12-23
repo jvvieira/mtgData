@@ -29,8 +29,8 @@ const gridCols = ref<3 | 5>(5);
 const groupBy = ref<"type" | "color" | "cmc" | "name">("type");
 const sortBy = ref<"name" | "cmc">("cmc");
 
-const SECTIONS = ["commandante", "mainboard", "sideboard"];
-const SECTION_LABELS: Record<string, string> = { commandante: "Comandante", mainboard: "Mainboard", sideboard: "Sideboard" };
+const SECTIONS = ["comandante", "mainboard", "sideboard"];
+const SECTION_LABELS: Record<string, string> = { comandante: "Comandante", mainboard: "Mainboard", sideboard: "Sideboard" };
 
 function colorGroup(c: { colors?: string[]; typeLine?: string }) {
   const tl = (c.typeLine || "").toLowerCase();
@@ -281,12 +281,18 @@ onMounted(load);
       <div class="grid gap-6 lg:grid-cols-2">
         <UCard>
           <template #header><h3 class="text-base font-semibold text-slate-900">Detalhes</h3></template>
-          <div class="flex flex-wrap gap-3">
-            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
+          <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
+            <label class="text-sm text-slate-700">Nome
               <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
+            <label class="text-sm text-slate-700">Formato
+              <select v-model="editFormat" data-testid="edit-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Selecione...</option>
+                <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
+              </select>
+            </label>
             <label class="text-sm text-slate-700">Pool
-              <select v-model="editPool" data-testid="edit-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <select v-model="editPool" data-testid="edit-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 <option value="exclusive">Exclusivo</option>
                 <option value="shared">Compartilhado</option>
               </select>
