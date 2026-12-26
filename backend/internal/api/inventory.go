@@ -96,7 +96,7 @@ func parseInventoryParams(r *http.Request) (inventory.Params, error) {
 		p.PageSize = n
 	}
 	switch strings.ToLower(strings.TrimSpace(p.Sort)) {
-	case "", "name", "color", "set", "quantity", "cmc":
+	case "", "name", "color", "set", "quantity", "cmc", "collector":
 	default:
 		return p, httpError("invalid sort")
 	}

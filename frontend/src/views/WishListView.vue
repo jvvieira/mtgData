@@ -17,7 +17,7 @@ const searchQ = ref("");
 const results = ref<ScryfallCard[]>([]);
 const addQty = ref(1);
 const viewMode = ref<"list" | "grid">("list");
-const gridCols = ref<3 | 5>(3);
+const gridCols = ref<3 | 4 | 5>(3);
 const groupBy = ref<"none" | "color" | "type" | "cmc">("none");
 const sortBy = ref<"name" | "cmc">("name");
 
@@ -176,6 +176,7 @@ onMounted(load);
         <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
           <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
             <option :value="3">3</option>
+            <option :value="4">4</option>
             <option :value="5">5</option>
           </select>
         </label>
@@ -235,7 +236,7 @@ onMounted(load);
             </tbody>
           </table>
         </div>
-        <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
+        <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
           <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
             <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
               <img v-if="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />

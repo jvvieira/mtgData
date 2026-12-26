@@ -21,6 +21,9 @@ const minCmc = ref("");
 const maxCmc = ref("");
 const sort = ref("name");
 const dir = ref<"asc" | "desc">("asc");
+const page = ref(1);
+const pageSize = ref(100);
+const PAGE_SIZES = [9, 12, 20, 50, 100, 200];
 
 const selected = ref<InventoryItem | null>(null);
 
@@ -33,9 +36,9 @@ const addCondition = ref("");
 const addLanguage = ref("");
 const message = ref("");
 const viewMode = ref<"list" | "grid">("list");
-const gridCols = ref<3 | 5>(3);
-const groupBy = ref<"none" | "color" | "type" | "cmc">("none");
-const sortBy = ref<"name" | "cmc">("name");
+const gridCols = ref<3 | 4 | 5>(3);
+const groupBy = ref<"none" | "color" | "type" | "cmc" | "set">("none");
+const sortBy = ref<"name" | "cmc" | "collector">("name");
 
 function colorGroup(c: { colors?: string[]; typeLine?: string; color?: string }) {
   const tl = (c.typeLine || "").toLowerCase();
@@ -56,6 +59,18 @@ function cmcGroup(c: { cmc?: number | null }) {
   if (c.cmc === undefined || c.cmc === null || Number.isNaN(c.cmc as any)) return "CMC ?";
   return `CMC ${Math.floor(Number(c.cmc))}`;
 }
+function compareCollector(a?: string, b?: string) {
+  const parse = (v?: string) => {
+    const s = (v || "").trim();
+    const m = s.match(/^(\d+)(.*)$/);
+    return { n: m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER, sfx: (m ? m[2] : s).toLowerCase(), raw: s.toLowerCase() };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (pa.n !== pb.n) return pa.n - pb.n;
+  if (pa.sfx !== pb.sfx) return pa.sfx.localeCompare(pb.sfx);
+  return pa.raw.localeCompare(pb.raw);
+}
 const sortedRows = computed(() => {
   const cards = [...rows.value];
   return cards.sort((a, b) => {
@@ -63,9 +78,19 @@ const sortedRows = computed(() => {
       const ca = a.cmc ?? 999; const cb = b.cmc ?? 999;
       if (ca !== cb) return ca - cb;
     }
+    if (sortBy.value === "collector") {
+      const sc = (a.setCode || "").localeCompare(b.setCode || "");
+      if (sc !== 0) return sc;
+      const cc = compareCollector(a.collectorNumber, b.collectorNumber);
+      if (cc !== 0) return cc;
+    }
     return (a.nameEn || "").localeCompare(b.nameEn || "");
   });
 });
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)));
+const pageStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * pageSize.value + 1));
+const pageEnd = computed(() => Math.min(total.value, page.value * pageSize.value));
+
 const grouped = computed(() => {
   const cards = sortedRows.value;
   if (groupBy.value === "none") return [{ key: "", cards }];
@@ -75,6 +100,7 @@ const grouped = computed(() => {
     if (groupBy.value === "color") key = colorGroup(c);
     else if (groupBy.value === "type") key = typeGroup(c);
     else if (groupBy.value === "cmc") key = cmcGroup(c);
+    else if (groupBy.value === "set") key = (c.setCode || "—").toUpperCase();
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(c);
   }
@@ -106,8 +132,8 @@ async function load() {
       maxCmc: maxCmc.value || undefined,
       sort: sort.value,
       dir: dir.value,
-      page: 1,
-      pageSize: 100,
+      page: page.value,
+      pageSize: pageSize.value,
     });
     rows.value = res.items;
     total.value = res.total;
@@ -129,7 +155,12 @@ async function loadLocations() {
   }
 }
 
+function resetPage() {
+  page.value = 1;
+}
+
 function onSearchInput() {
+  resetPage();
   window.clearTimeout(debounceTimer);
   debounceTimer = window.setTimeout(() => {
     void load();
@@ -137,12 +168,24 @@ function onSearchInput() {
 }
 
 function toggleSort(col: string) {
+  resetPage();
   if (sort.value === col) {
     dir.value = dir.value === "asc" ? "desc" : "asc";
   } else {
     sort.value = col;
     dir.value = "asc";
   }
+  void load();
+}
+
+function goToPage(n: number) {
+  if (n < 1 || n > totalPages.value || n === page.value) return;
+  page.value = n;
+  void load();
+}
+
+function changePageSize() {
+  resetPage();
   void load();
 }
 
@@ -215,6 +258,7 @@ onMounted(async () => {
 });
 
 watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
+  resetPage();
   void load();
 });
 </script>
@@ -303,6 +347,7 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
         <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
           <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
             <option :value="3">3</option>
+            <option :value="4">4</option>
             <option :value="5">5</option>
           </select>
         </label>
@@ -312,12 +357,14 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
             <option value="color">Cor</option>
             <option value="type">Tipo</option>
             <option value="cmc">CMC</option>
+            <option value="set">Edição</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-slate-700">Ordenar
           <select v-model="sortBy" data-testid="sort-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
             <option value="name">Nome</option>
             <option value="cmc">CMC</option>
+            <option value="collector">Número da carta</option>
           </select>
         </label>
       </div>
@@ -354,7 +401,7 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
                 </tbody>
               </table>
             </div>
-            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
+            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
               <button v-for="it in group.cards" :key="it.id" type="button" class="rounded-xl border border-slate-200 bg-white p-2 text-left shadow-sm hover:border-green-300" @click="selected = it">
                 <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
                   <img v-if="it.imageSmall || it.imageNormal" :src="it.imageSmall || it.imageNormal" :alt="it.nameEn" loading="lazy" class="h-full w-full object-cover" />
@@ -371,6 +418,22 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
             </div>
           </div>
         </template>
+      </div>
+
+      <div v-if="total > 0" class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm text-slate-600" data-testid="pagination">
+        <div class="flex items-center gap-2">
+          <span>Mostrando {{ pageStart }}–{{ pageEnd }} de {{ total }}</span>
+          <label class="flex items-center gap-1">por página
+            <select v-model.number="pageSize" data-testid="page-size" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" @change="changePageSize">
+              <option v-for="size in PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex items-center gap-2">
+          <UButton color="neutral" variant="soft" size="xs" data-testid="page-prev" :disabled="page <= 1" @click="goToPage(page - 1)">Anterior</UButton>
+          <span data-testid="page-indicator">Página {{ page }} de {{ totalPages }}</span>
+          <UButton color="neutral" variant="soft" size="xs" data-testid="page-next" :disabled="page >= totalPages" @click="goToPage(page + 1)">Próxima</UButton>
+        </div>
       </div>
     </UCard>
 
