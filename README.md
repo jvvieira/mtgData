@@ -40,6 +40,19 @@ docker compose up --build
 
 Os dados persistem em `./data` (montado em `/data` no container).
 
+### Desenvolvimento com live reload (Docker)
+
+O `docker-compose.yml` serve o frontend buildado (nginx), sem hot reload. Para desenvolvimento com live reload:
+
+```bash
+docker compose -f docker-compose.dev.yml up
+```
+
+- Frontend (Vite HMR): `http://localhost:8080`
+- Backend (API): `http://localhost:8081`
+
+Alterações em `frontend/src` recarregam automaticamente (polling habilitado no container).
+
 ## Variáveis de ambiente
 
 | Variável | Padrão | Função |
