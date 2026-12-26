@@ -17,6 +17,9 @@ const message = ref("");
 
 const missingRows = computed(() => rows.value.filter((r) => r.missing > 0));
 const visibleRows = computed(() => missingRows.value);
+const sortedLocations = computed(() =>
+  [...locations.value].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" })),
+);
 
 async function load() {
   loading.value = true;
@@ -34,7 +37,7 @@ async function load() {
 async function loadLocations() {
   try {
     locations.value = await api.listLocations();
-    if (!targetLocationId.value && locations.value[0]) targetLocationId.value = locations.value[0].id;
+    if (!targetLocationId.value && sortedLocations.value[0]) targetLocationId.value = sortedLocations.value[0].id;
   } catch {
     /* ignore */
   }
@@ -122,7 +125,7 @@ onMounted(async () => {
     <div class="mb-3 flex flex-wrap items-end gap-3">
       <label class="text-sm text-slate-700">Adicionar selecionadas à pasta
         <select v-model="targetLocationId" data-testid="want-target-location" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-          <option v-for="l in locations" :key="l.id" :value="l.id">{{ l.name }}</option>
+          <option v-for="l in sortedLocations" :key="l.id" :value="l.id">{{ l.name }}</option>
         </select>
       </label>
       <UButton color="primary" size="sm" data-testid="want-add-to-folder" :disabled="!targetLocationId || selectedKeys.length === 0 || adding" @click="addSelectedToFolder">

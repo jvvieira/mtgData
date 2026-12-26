@@ -18,19 +18,34 @@ const resolving = ref<Record<string, boolean>>({});
 
 const editName = ref("");
 const editPool = ref<"exclusive" | "shared">("exclusive");
+const editFormat = ref("");
 const pasteText = ref("");
+const editingMeta = ref(false);
 
 const searchQ = ref("");
 const results = ref<ScryfallCard[]>([]);
 const addSection = ref("mainboard");
 const addQuantity = ref(1);
 const viewMode = ref<"list" | "grid">("grid");
-const gridCols = ref<3 | 5>(5);
+const gridCols = ref<3 | 4 | 5>(5);
 const groupBy = ref<"type" | "color" | "cmc" | "name">("type");
 const sortBy = ref<"name" | "cmc">("cmc");
 
-const SECTIONS = ["comandante", "mainboard", "sideboard"];
-const SECTION_LABELS: Record<string, string> = { commander: "Comandante", commandante: "Comandante", mainboard: "Mainboard", sideboard: "Sideboard" };
+const SECTIONS = ["commander", "mainboard", "sideboard"];
+const SECTION_LABELS: Record<string, string> = { commander: "Commander", mainboard: "Mainboard", sideboard: "Sideboard" };
+const FORMATS = [
+  { value: "commander", label: "Commander" },
+  { value: "standard", label: "Standard" },
+  { value: "modern", label: "Modern" },
+  { value: "pioneer", label: "Pioneer" },
+  { value: "pauper", label: "Pauper" },
+  { value: "legacy", label: "Legacy" },
+  { value: "vintage", label: "Vintage" },
+  { value: "brawl", label: "Brawl" },
+  { value: "other", label: "Outro" },
+];
+const formatLabel = (v?: string) => FORMATS.find((f) => f.value === v)?.label || v || "—";
+const poolLabel = (v?: string) => (v === "shared" ? "Compartilhado" : "Exclusivo");
 
 function colorGroup(c: { colors?: string[]; typeLine?: string }) {
   const tl = (c.typeLine || "").toLowerCase();
@@ -107,17 +122,33 @@ const sections = computed(() => {
       map.get(key)!.push(c);
     }
     const gkeys = sortGroupKeys([...map.keys()]);
-    return { key: sec, label: SECTION_LABELS[sec] || sec, total: secCards.length, groups: gkeys.map((key) => ({ key, cards: map.get(key)! })) };
+    const total = secCards.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+    return {
+      key: sec,
+      label: SECTION_LABELS[sec] || sec,
+      total,
+      groups: gkeys.map((key) => {
+        const cards = map.get(key)!;
+        const groupTotal = cards.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+        return { key, cards, total: groupTotal };
+      }),
+    };
   });
 });
+
+function syncMeta() {
+  if (!deck.value) return;
+  editName.value = deck.value.name;
+  editPool.value = deck.value.pool;
+  editFormat.value = deck.value.format || "";
+}
 
 async function load() {
   loading.value = true;
   error.value = "";
   try {
     deck.value = await api.getDeck(deckId);
-    editName.value = deck.value.name;
-    editPool.value = deck.value.pool;
+    syncMeta();
   } catch (e: any) {
     error.value = e?.message || "erro ao carregar deck";
   } finally {
@@ -125,11 +156,22 @@ async function load() {
   }
 }
 
+function startEditMeta() {
+  syncMeta();
+  editingMeta.value = true;
+}
+
+function cancelEditMeta() {
+  syncMeta();
+  editingMeta.value = false;
+}
+
 async function saveMeta() {
   if (!deck.value || !editName.value.trim()) return;
   try {
-    deck.value = await api.updateDeck(deckId, { name: editName.value.trim(), pool: editPool.value });
+    deck.value = await api.updateDeck(deckId, { name: editName.value.trim(), pool: editPool.value, format: editFormat.value || "" });
     message.value = "Deck atualizado";
+    editingMeta.value = false;
   } catch (e: any) {
     error.value = e?.message || "erro ao salvar deck";
   }
@@ -280,32 +322,56 @@ onMounted(load);
     <template v-else-if="deck">
       <div class="grid gap-6 lg:grid-cols-2">
         <UCard>
-          <template #header><h3 class="text-base font-semibold text-slate-900">Detalhes</h3></template>
-          <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
-            <label class="text-sm text-slate-700">Nome
-              <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </label>
-            <label class="text-sm text-slate-700">Formato
-              <select v-model="editFormat" data-testid="edit-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="">Selecione...</option>
-                <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
-              </select>
-            </label>
-            <label class="text-sm text-slate-700">Pool
-              <select v-model="editPool" data-testid="edit-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="exclusive">Exclusivo</option>
-                <option value="shared">Compartilhado</option>
-              </select>
-            </label>
+          <template #header>
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-base font-semibold text-slate-900">Detalhes</h3>
+              <UButton v-if="!editingMeta" color="neutral" variant="ghost" size="sm" icon="i-lucide-pencil" data-testid="edit-meta-btn" @click="startEditMeta">Editar</UButton>
+            </div>
+          </template>
+
+          <div v-if="!editingMeta" class="grid gap-4 sm:grid-cols-3" data-testid="meta-display">
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Nome</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-name">{{ deck.name }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Formato</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-format">{{ formatLabel(deck.format) }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Pool</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-pool">{{ poolLabel(deck.pool) }}</p>
+            </div>
           </div>
-          <div class="mt-4">
-            <UButton color="primary" data-testid="save-meta" @click="saveMeta">Salvar</UButton>
-          </div>
-          <div class="mt-5 border-t border-slate-100 pt-4">
-            <label class="block text-sm text-slate-700">Colar decklist (substitui a lista inteira)
-              <textarea v-model="pasteText" data-testid="paste-text" rows="5" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
-            </label>
-            <div class="mt-3"><UButton color="neutral" variant="soft" data-testid="replace-text" @click="replaceText">Substituir lista</UButton></div>
+
+          <div v-else class="space-y-4">
+            <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
+              <label class="text-sm text-slate-700">Nome
+                <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label class="text-sm text-slate-700">Formato
+                <select v-model="editFormat" data-testid="edit-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Selecione...</option>
+                  <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
+                </select>
+              </label>
+              <label class="text-sm text-slate-700">Pool
+                <select v-model="editPool" data-testid="edit-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="exclusive">Exclusivo</option>
+                  <option value="shared">Compartilhado</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton color="primary" data-testid="save-meta" @click="saveMeta">Salvar</UButton>
+              <UButton color="neutral" variant="ghost" data-testid="cancel-meta" @click="cancelEditMeta">Cancelar</UButton>
+            </div>
+            <div class="border-t border-slate-100 pt-4">
+              <label class="block text-sm text-slate-700">Colar decklist (substitui a lista inteira)
+                <textarea v-model="pasteText" data-testid="paste-text" rows="5" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
+              </label>
+              <div class="mt-3"><UButton color="neutral" variant="soft" data-testid="replace-text" @click="replaceText">Substituir lista</UButton></div>
+            </div>
           </div>
         </UCard>
 
@@ -320,9 +386,9 @@ onMounted(load);
           <div class="mt-3 flex flex-wrap items-end gap-3">
             <label class="text-sm text-slate-700">Seção
               <select v-model="addSection" data-testid="add-section" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="comandante">comandante</option>
-                <option value="mainboard">mainboard</option>
-                <option value="sideboard">sideboard</option>
+                <option value="commander">Commander</option>
+                <option value="mainboard">Mainboard</option>
+                <option value="sideboard">Sideboard</option>
               </select>
             </label>
             <label class="text-sm text-slate-700">Qtd
@@ -349,6 +415,7 @@ onMounted(load);
         <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
           <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
             <option :value="3">3</option>
+            <option :value="4">4</option>
             <option :value="5">5</option>
           </select>
         </label>
@@ -374,7 +441,7 @@ onMounted(load);
         </template>
         <div class="space-y-6">
           <div v-for="group in sec.groups" :key="group.key">
-            <h4 class="mb-3 text-sm font-semibold text-slate-700">{{ group.key }} <span class="font-normal text-slate-500">({{ group.cards.length }})</span></h4>
+            <h4 class="mb-3 text-sm font-semibold text-slate-700">{{ group.key }} <span class="font-normal text-slate-500">({{ group.total }})</span></h4>
             <div v-if="viewMode === 'list'" class="overflow-x-auto">
               <table class="min-w-full text-sm">
                 <thead>
@@ -395,7 +462,7 @@ onMounted(load);
                 </tbody>
               </table>
             </div>
-            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
+            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
               <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
                 <div class="relative aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
                   <img v-if="c.imageSmall" :src="c.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
