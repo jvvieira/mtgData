@@ -47,7 +47,7 @@ describe("WishListView", () => {
     addWishCard.mockResolvedValue({ id: "c2", nameEn: "Brainstorm", nameKey: "brainstorm", quantity: 1 });
     patchWishCard.mockResolvedValue({ id: "c1", nameEn: "Counterspell", nameKey: "counterspell", quantity: 3 });
     deleteWishCard.mockResolvedValue(undefined);
-    searchCards.mockResolvedValue({ cards: [{ id: "s1", name: "Brainstorm", set: "ice", collectorNumber: "61", cmc: 1, colors: ["U"], rarity: "common", typeLine: "Instant", imageThumb: "", imageGrid: "" }] });
+    searchCards.mockResolvedValue({ cards: [{ id: "print-1", oracleId: "oracle-1", name: "Brainstorm", set: "dom", collectorNumber: "160", cmc: 1, colors: ["U"], rarity: "common", typeLine: "Instant", imageThumb: "", imageGrid: "" }] });
   });
 
   it("shows tenho 1 de 2 in the wish view", async () => {
@@ -67,6 +67,6 @@ describe("WishListView", () => {
     await flushPromises();
     await w.find('[data-testid="add-result-0"]').trigger("click");
     await flushPromises();
-    expect(addWishCard).toHaveBeenCalledWith("w1", { nameEn: "Brainstorm", quantity: 1, imageSmall: "", cmc: 1, colors: ["U"], typeLine: "Instant" });
+    expect(addWishCard).toHaveBeenCalledWith("w1", { nameEn: "Brainstorm", quantity: 1, imageSmall: "", cmc: 1, colors: ["U"], typeLine: "Instant", scryfallId: "print-1", oracleId: "oracle-1", setCode: "dom", collectorNumber: "160" });
   });
 });

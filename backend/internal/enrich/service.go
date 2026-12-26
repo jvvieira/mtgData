@@ -24,7 +24,7 @@ func New(items *store.File[domain.InventoryItem], decks *store.File[domain.Deck]
 func (s *Service) EnrichInventory(ctx context.Context) (enriched, remaining int, err error) {
 	err = s.items.Update(func(items []domain.InventoryItem) ([]domain.InventoryItem, error) {
 		for i := range items {
-			if items[i].Enriched && strings.TrimSpace(items[i].ImageSmall) != "" && strings.TrimSpace(items[i].TypeLine) != "" {
+			if items[i].Enriched && strings.TrimSpace(items[i].ImageSmall) != "" && strings.TrimSpace(items[i].TypeLine) != "" && items[i].ScryfallID != "" && items[i].OracleID != "" {
 				continue
 			}
 			card, ok := s.lookupInventory(ctx, items[i])
@@ -63,6 +63,8 @@ func (s *Service) lookupInventory(ctx context.Context, it domain.InventoryItem) 
 }
 
 func applyCardToItem(it *domain.InventoryItem, c scryfall.Card) {
+	it.ScryfallID = c.ID
+	it.OracleID = c.OracleID
 	cmc := c.CMC
 	it.CMC = &cmc
 	it.Colors = append([]string{}, c.Colors...)
@@ -99,7 +101,7 @@ func (s *Service) ResolveDeckCards(ctx context.Context) (resolved, remaining int
 		for di := range decks {
 			for ci := range decks[di].Cards {
 				card := decks[di].Cards[ci]
-				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil {
+				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil && card.ScryfallID != "" && card.OracleID != "" {
 					continue
 				}
 				name := strings.TrimSpace(card.NameEN)
@@ -122,6 +124,14 @@ func (s *Service) ResolveDeckCards(ctx context.Context) (resolved, remaining int
 				if cached == nil {
 					remaining++
 					continue
+				}
+				decks[di].Cards[ci].ScryfallID = cached.ID
+				decks[di].Cards[ci].OracleID = cached.OracleID
+				if cached.Set != "" {
+					decks[di].Cards[ci].SetCode = cached.Set
+				}
+				if cached.CollectorNumber != "" {
+					decks[di].Cards[ci].CollectorNumber = cached.CollectorNumber
 				}
 				if cached.ImageThumb != "" {
 					decks[di].Cards[ci].ImageSmall = cached.ImageThumb
@@ -152,7 +162,7 @@ func (s *Service) ResolveWishCards(ctx context.Context) (resolved, remaining int
 		for li := range lists {
 			for ci := range lists[li].Cards {
 				card := lists[li].Cards[ci]
-				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil {
+				if strings.TrimSpace(card.ImageSmall) != "" && card.TypeLine != "" && card.CMC != nil && card.ScryfallID != "" && card.OracleID != "" {
 					continue
 				}
 				name := strings.TrimSpace(card.NameEN)
@@ -175,6 +185,14 @@ func (s *Service) ResolveWishCards(ctx context.Context) (resolved, remaining int
 				if cached == nil {
 					remaining++
 					continue
+				}
+				lists[li].Cards[ci].ScryfallID = cached.ID
+				lists[li].Cards[ci].OracleID = cached.OracleID
+				if cached.Set != "" {
+					lists[li].Cards[ci].SetCode = cached.Set
+				}
+				if cached.CollectorNumber != "" {
+					lists[li].Cards[ci].CollectorNumber = cached.CollectorNumber
 				}
 				if cached.ImageThumb != "" {
 					lists[li].Cards[ci].ImageSmall = cached.ImageThumb

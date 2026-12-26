@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/scryfall"
 	"jvvieira-mtgdata/internal/store"
 )
 
@@ -175,5 +176,49 @@ func TestDeckWantReturnsRowsAnd404(t *testing.T) {
 	rec = env.do(t, http.MethodGet, "/api/decks/missing/want", nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("missing deck status = %d, want 404", rec.Code)
+	}
+}
+
+func TestAddDeckCardStoresPrintingAndOracleID(t *testing.T) {
+	env := newDeckTestEnv(t)
+	env.seedDecks(t, []domain.Deck{{ID: "d1", Name: "D", Pool: "exclusive"}})
+	rec := env.do(t, http.MethodPost, "/api/decks/d1/cards", map[string]any{
+		"nameEn": "Lightning Bolt", "quantity": 1, "section": "mainboard",
+		"scryfallId": "print-msc", "oracleId": "oracle-bolt", "setCode": "msc", "collectorNumber": "806",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var card domain.DeckCard
+	_ = json.Unmarshal(rec.Body.Bytes(), &card)
+	if card.ScryfallID != "print-msc" || card.OracleID != "oracle-bolt" || card.SetCode != "msc" || card.CollectorNumber != "806" {
+		t.Fatalf("card = %+v", card)
+	}
+}
+
+func TestResolveDeckCardStoresPrintingAndOracleID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "print-2xm", "oracle_id": "oracle-bolt", "name": "Lightning Bolt",
+			"set": "2xm", "collector_number": "136", "cmc": 1.0,
+			"colors": []string{"R"}, "rarity": "common", "type_line": "Instant",
+		})
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	decks := store.New[domain.Deck](filepath.Join(dir, "decks.json"))
+	_ = decks.Update(func([]domain.Deck) ([]domain.Deck, error) {
+		return []domain.Deck{{ID: "d1", Name: "D", Pool: "exclusive", Cards: []domain.DeckCard{{ID: "c1", NameEN: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 1, Section: "mainboard"}}}}, nil
+	})
+	r := NewRouter(&Handlers{Decks: decks, Scryfall: scryfall.NewHTTP(srv.URL)})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/decks/d1/cards/c1/resolve", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var card domain.DeckCard
+	_ = json.Unmarshal(rec.Body.Bytes(), &card)
+	if card.ScryfallID != "print-2xm" || card.OracleID != "oracle-bolt" || card.SetCode != "2xm" || card.CollectorNumber != "136" {
+		t.Fatalf("card = %+v", card)
 	}
 }

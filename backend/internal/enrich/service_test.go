@@ -189,3 +189,64 @@ func TestResolveDeckAndWishCardsSetsImages(t *testing.T) {
 	}
 	_ = errors.New // keep import if unused guard changes
 }
+
+func TestEnrichmentBackfillsMissingIdsOnCompleteLegacyRecords(t *testing.T) {
+	dir := t.TempDir()
+	items := store.New[domain.InventoryItem](filepath.Join(dir, "inventory.json"))
+	decks := store.New[domain.Deck](filepath.Join(dir, "decks.json"))
+	wishes := store.New[domain.WishList](filepath.Join(dir, "wishlists.json"))
+	_ = items.Update(func([]domain.InventoryItem) ([]domain.InventoryItem, error) {
+		return []domain.InventoryItem{{
+			ID: "i1", LocationID: "l1", NameEn: "Lightning Bolt", NameKey: "lightning bolt",
+			SetCode: "lea", CollectorNumber: "161", Quantity: 1,
+			Enriched: true, ImageSmall: "s", TypeLine: "Instant", CMC: floatPtr(1),
+		}}, nil
+	})
+	_ = decks.Update(func([]domain.Deck) ([]domain.Deck, error) {
+		return []domain.Deck{{ID: "d1", Name: "D", Pool: "exclusive", Cards: []domain.DeckCard{{
+			ID: "c1", NameEN: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 1,
+			ImageSmall: "s", TypeLine: "Instant", CMC: floatPtr(1),
+		}}}}, nil
+	})
+	_ = wishes.Update(func([]domain.WishList) ([]domain.WishList, error) {
+		return []domain.WishList{{ID: "w1", Name: "W", Cards: []domain.WishCard{{
+			ID: "c2", NameEN: "Lightning Bolt", NameKey: "lightning bolt", Quantity: 1,
+			ImageSmall: "s", TypeLine: "Instant", CMC: floatPtr(1),
+		}}}}, nil
+	})
+	card := scryfall.Card{
+		ID: "print-1", OracleID: "oracle-1", Name: "Lightning Bolt",
+		Set: "lea", CollectorNumber: "161", CMC: 1, TypeLine: "Instant", ImageThumb: "s",
+	}
+	fc := &fakeClient{
+		bySetNumber: map[string]scryfall.Card{"lea:161": card},
+		byName:      map[string]scryfall.Card{"Lightning Bolt": card},
+	}
+	svc := New(items, decks, wishes, fc)
+	enriched, _, err := svc.EnrichInventory(context.Background())
+	if err != nil || enriched != 1 {
+		t.Fatalf("EnrichInventory: enriched=%d err=%v", enriched, err)
+	}
+	decksResolved, _, err := svc.ResolveDeckCards(context.Background())
+	if err != nil || decksResolved != 1 {
+		t.Fatalf("ResolveDeckCards: resolved=%d err=%v", decksResolved, err)
+	}
+	wishesResolved, _, err := svc.ResolveWishCards(context.Background())
+	if err != nil || wishesResolved != 1 {
+		t.Fatalf("ResolveWishCards: resolved=%d err=%v", wishesResolved, err)
+	}
+	gotItems, _ := items.Read()
+	gotDecks, _ := decks.Read()
+	gotWishes, _ := wishes.Read()
+	if gotItems[0].ScryfallID != "print-1" || gotItems[0].OracleID != "oracle-1" {
+		t.Fatalf("item = %+v", gotItems[0])
+	}
+	dc := gotDecks[0].Cards[0]
+	wc := gotWishes[0].Cards[0]
+	if dc.ScryfallID != "print-1" || dc.OracleID != "oracle-1" || dc.SetCode != "lea" || dc.CollectorNumber != "161" {
+		t.Fatalf("deck card = %+v", dc)
+	}
+	if wc.ScryfallID != "print-1" || wc.OracleID != "oracle-1" || wc.SetCode != "lea" || wc.CollectorNumber != "161" {
+		t.Fatalf("wish card = %+v", wc)
+	}
+}

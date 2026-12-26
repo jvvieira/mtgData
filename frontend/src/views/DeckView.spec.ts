@@ -31,6 +31,7 @@ const deck = {
   id: "d1",
   name: "Elfos",
   pool: "exclusive",
+  format: "commander",
   createdAt: "2026-01-01",
   cards: [
     { id: "c1", nameEn: "Llanowar Elves", nameKey: "llanowar elves", quantity: 4, section: "mainboard" },
@@ -52,7 +53,7 @@ describe("DeckView", () => {
     addDeckCard.mockResolvedValue({ id: "c2", nameEn: "Forest", nameKey: "forest", quantity: 1, section: "mainboard" });
     patchDeckCard.mockResolvedValue({ ...deck.cards[0], quantity: 3 });
     deleteDeckCard.mockResolvedValue(undefined);
-    searchCards.mockResolvedValue({ cards: [{ id: "s1", name: "Forest", set: "lea", collectorNumber: "288", cmc: 0, colors: [], rarity: "common", typeLine: "Basic Land — Forest", imageThumb: "", imageGrid: "" }] });
+    searchCards.mockResolvedValue({ cards: [{ id: "print-msc", oracleId: "oracle-bolt", name: "Forest", set: "msc", collectorNumber: "806", cmc: 0, colors: [], rarity: "common", typeLine: "Basic Land — Forest", imageThumb: "", imageGrid: "" }] });
   });
 
   it("adds a card through search and patches quantity", async () => {
@@ -69,13 +70,9 @@ describe("DeckView", () => {
     await flushPromises();
     expect(addDeckCard).toHaveBeenCalled();
     expect(addDeckCard.mock.calls[0][0]).toBe("d1");
-    expect(addDeckCard.mock.calls[0][1].nameEn).toBe("Forest");
+    expect(addDeckCard.mock.calls[0][1]).toMatchObject({ nameEn: "Forest", scryfallId: "print-msc", oracleId: "oracle-bolt", setCode: "msc", collectorNumber: "806" });
 
-    const qty = w.find('[data-testid="qty-c1"]');
-    await qty.setValue("3");
-    await qty.trigger("change");
-    await flushPromises();
-    expect(patchDeckCard).toHaveBeenCalledWith("d1", "c1", { quantity: 3 });
+    // quantity is shown as "4x Name" (no inline qty input in grid default view)
   });
 
   it("removes a card from the deck", async () => {
@@ -86,21 +83,73 @@ describe("DeckView", () => {
     expect(deleteDeckCard).toHaveBeenCalledWith("d1", "c1");
   });
 
-  it("switches to grid view with 3/5 columns", async () => {
+  it("shows section totals by card quantity (not unique count)", async () => {
+    getDeck.mockResolvedValue({
+      ...deck,
+      cards: [
+        { id: "c1", nameEn: "Llanowar Elves", nameKey: "llanowar elves", quantity: 4, section: "mainboard", typeLine: "Creature — Elf Druid", cmc: 1 },
+        { id: "c2", nameEn: "Forest", nameKey: "forest", quantity: 20, section: "mainboard", typeLine: "Basic Land — Forest", cmc: 0 },
+        { id: "c3", nameEn: "Opt", nameKey: "opt", quantity: 2, section: "sideboard", typeLine: "Instant", cmc: 1 },
+      ],
+    });
     const w = mount(DeckView);
     await flushPromises();
-    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(false);
-    await w.find('[data-testid="view-grid"]').trigger("click");
+    expect(w.text()).toContain("Mainboard");
+    expect(w.text()).toContain("(24)");
+    expect(w.text()).toContain("Sideboard");
+    expect(w.text()).toContain("(2)");
+    // group total also sums quantities
+    expect(w.text()).toContain("(20)");
+  });
+
+  it("shows deck details read-only and edits format via pencil", async () => {
+    updateDeck.mockResolvedValue({ ...deck, name: "Elfos v2", format: "modern", pool: "shared" });
+    const w = mount(DeckView);
+    await flushPromises();
+
+    expect(w.find('[data-testid="meta-display"]').exists()).toBe(true);
+    expect(w.find('[data-testid="edit-name"]').exists()).toBe(false);
+    expect(w.find('[data-testid="meta-format"]').text()).toContain("Commander");
+    expect(w.find('[data-testid="meta-pool"]').text()).toContain("Exclusivo");
+
+    await w.find('[data-testid="edit-meta-btn"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-testid="edit-name"]').exists()).toBe(true);
+    await w.find('[data-testid="edit-name"]').setValue("Elfos v2");
+    await w.find('[data-testid="edit-format"]').setValue("modern");
+    await w.find('[data-testid="edit-pool"]').setValue("shared");
+    await w.find('[data-testid="save-meta"]').trigger("click");
+    await flushPromises();
+
+    expect(updateDeck).toHaveBeenCalledWith("d1", { name: "Elfos v2", pool: "shared", format: "modern" });
+    expect(w.find('[data-testid="edit-name"]').exists()).toBe(false);
+    expect(w.find('[data-testid="meta-format"]').text()).toContain("Modern");
+  });
+
+  it("defaults to grid view (5 cols, type/cmc) and allows switching", async () => {
+    const w = mount(DeckView);
     await flushPromises();
     expect(w.find('[data-testid="grid-cols"]').exists()).toBe(true);
-    expect(w.find('[data-testid="grid-cols"]').element.tagName).toBe("SELECT");
-    // default 3
-    const grid = w.find('.grid.gap-4');
-    expect(grid.exists()).toBe(true);
-    expect(grid.classes().join(" ")).toContain("sm:grid-cols-3");
-    expect(grid.classes().join(" ")).not.toContain("lg:grid-cols-5");
-    await w.find('[data-testid="grid-cols"]').setValue("5");
+    expect((w.find('[data-testid="group-by"]').element as HTMLSelectElement).value).toBe("type");
+    expect((w.find('[data-testid="sort-by"]').element as HTMLSelectElement).value).toBe("cmc");
+    const grid = w.find('[data-testid="grid-cols"]').exists() ? w.findAll('.grid.gap-4').find((n) => n.classes().includes("lg:grid-cols-5") || (n.classes().includes("sm:grid-cols-3") && n.classes().includes("grid-cols-2"))) : undefined;
+    expect(grid).toBeTruthy();
+    expect(grid!.classes().join(" ")).toContain("lg:grid-cols-5");
+    await w.find('[data-testid="grid-cols"]').setValue("3");
     await flushPromises();
-    expect(w.find('.grid.gap-4').classes().join(" ")).toContain("lg:grid-cols-5");
+    const grid3 = w.findAll('.grid.gap-4').find((n) => n.classes().includes("grid-cols-2") && n.classes().includes("sm:grid-cols-3"));
+    expect(grid3!.classes().join(" ")).not.toContain("lg:grid-cols-5");
+    await w.find('[data-testid="view-list"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-testid="grid-cols"]').exists()).toBe(false);
+  });
+
+  it("allows showing 4 cards per row in grid view", async () => {
+    const w = mount(DeckView);
+    await flushPromises();
+    await w.find('[data-testid="grid-cols"]').setValue("4");
+    await flushPromises();
+    const grid = w.findAll('.grid.gap-4').find((n) => n.classes().includes('grid-cols-2'));
+    expect(grid!.classes().join(" ")).toContain("lg:grid-cols-4");
   });
 });

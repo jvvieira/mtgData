@@ -10,6 +10,7 @@ import (
 	"jvvieira-mtgdata/internal/cardname"
 	"jvvieira-mtgdata/internal/decklist"
 	"jvvieira-mtgdata/internal/domain"
+	"jvvieira-mtgdata/internal/scryfall"
 	"jvvieira-mtgdata/internal/want"
 )
 
@@ -17,25 +18,31 @@ var errDeckNotFound = errors.New("deck not found")
 var errDeckCardNotFound = errors.New("deck card not found")
 
 type deckInput struct {
-	Name string `json:"name"`
-	Pool string `json:"pool"`
-	Text string `json:"text"`
+	Name   string `json:"name"`
+	Pool   string `json:"pool"`
+	Format string `json:"format"`
+	Text   string `json:"text"`
 }
 
 type deckPatch struct {
-	Name *string `json:"name"`
-	Pool *string `json:"pool"`
-	Text *string `json:"text"`
+	Name   *string `json:"name"`
+	Pool   *string `json:"pool"`
+	Format *string `json:"format"`
+	Text   *string `json:"text"`
 }
 
 type deckCardInput struct {
-	NameEN     string   `json:"nameEn"`
-	Quantity   int      `json:"quantity"`
-	Section    string   `json:"section"`
-	ImageSmall string   `json:"imageSmall"`
-	CMC        *float64 `json:"cmc"`
-	Colors     []string `json:"colors"`
-	TypeLine   string   `json:"typeLine"`
+	ScryfallID      string   `json:"scryfallId"`
+	OracleID        string   `json:"oracleId"`
+	NameEN          string   `json:"nameEn"`
+	SetCode         string   `json:"setCode"`
+	CollectorNumber string   `json:"collectorNumber"`
+	Quantity        int      `json:"quantity"`
+	Section         string   `json:"section"`
+	ImageSmall      string   `json:"imageSmall"`
+	CMC             *float64 `json:"cmc"`
+	Colors          []string `json:"colors"`
+	TypeLine        string   `json:"typeLine"`
 }
 
 type deckCardPatch struct {
@@ -67,6 +74,11 @@ func (h *Handlers) createDeck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "pool must be exclusive or shared")
 		return
 	}
+	format := strings.TrimSpace(in.Format)
+	if !validFormat(format) {
+		writeError(w, http.StatusBadRequest, "invalid format")
+		return
+	}
 
 	cards, warnings, err := deckCardsFromText(in.Text)
 	if err != nil {
@@ -79,6 +91,7 @@ func (h *Handlers) createDeck(w http.ResponseWriter, r *http.Request) {
 		ID:        newID(),
 		Name:      name,
 		Pool:      in.Pool,
+		Format:    format,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 		Cards:     cards,
 	}
@@ -124,6 +137,14 @@ func (h *Handlers) patchDeck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "pool must be exclusive or shared")
 		return
 	}
+	if patch.Format != nil {
+		format := strings.TrimSpace(*patch.Format)
+		if !validFormat(format) {
+			writeError(w, http.StatusBadRequest, "invalid format")
+			return
+		}
+		patch.Format = &format
+	}
 	var replacement []domain.DeckCard
 	if patch.Text != nil {
 		cards, _, err := deckCardsFromText(*patch.Text)
@@ -145,6 +166,9 @@ func (h *Handlers) patchDeck(w http.ResponseWriter, r *http.Request) {
 			}
 			if patch.Pool != nil {
 				decks[i].Pool = *patch.Pool
+			}
+			if patch.Format != nil {
+				decks[i].Format = *patch.Format
 			}
 			if patch.Text != nil {
 				decks[i].Cards = replacement
@@ -222,15 +246,19 @@ func (h *Handlers) addDeckCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	card := domain.DeckCard{
-		ID:         newID(),
-		NameEN:     name,
-		NameKey:    cardname.Key(name),
-		Quantity:   in.Quantity,
-		Section:    section,
-		ImageSmall: strings.TrimSpace(in.ImageSmall),
-		CMC:        in.CMC,
-		Colors:     append([]string{}, in.Colors...),
-		TypeLine:   strings.TrimSpace(in.TypeLine),
+		ID:              newID(),
+		ScryfallID:      strings.TrimSpace(in.ScryfallID),
+		OracleID:        strings.TrimSpace(in.OracleID),
+		NameEN:          name,
+		NameKey:         cardname.Key(name),
+		SetCode:         strings.TrimSpace(in.SetCode),
+		CollectorNumber: strings.TrimSpace(in.CollectorNumber),
+		Quantity:        in.Quantity,
+		Section:         section,
+		ImageSmall:      strings.TrimSpace(in.ImageSmall),
+		CMC:             in.CMC,
+		Colors:          append([]string{}, in.Colors...),
+		TypeLine:        strings.TrimSpace(in.TypeLine),
 	}
 
 	err := h.Decks.Update(func(decks []domain.Deck) ([]domain.Deck, error) {
@@ -349,6 +377,113 @@ func (h *Handlers) deleteDeckCard(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handlers) resolveDeckCard(w http.ResponseWriter, r *http.Request) {
+	if h.Scryfall == nil {
+		writeError(w, http.StatusServiceUnavailable, "card lookup not configured")
+		return
+	}
+	deckID := r.PathValue("id")
+	cardID := r.PathValue("cardId")
+
+	decks, err := h.Decks.Read()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read deck")
+		return
+	}
+	var name string
+	var foundDeck, foundCard bool
+	for _, d := range decks {
+		if d.ID != deckID {
+			continue
+		}
+		foundDeck = true
+		for _, c := range d.Cards {
+			if c.ID == cardID {
+				name = strings.TrimSpace(c.NameEN)
+				foundCard = true
+				break
+			}
+		}
+		break
+	}
+	if !foundDeck {
+		writeError(w, http.StatusNotFound, "deck not found")
+		return
+	}
+	if !foundCard {
+		writeError(w, http.StatusNotFound, "deck card not found")
+		return
+	}
+	if name == "" {
+		writeError(w, http.StatusBadRequest, "card name is empty")
+		return
+	}
+
+	card, err := h.Scryfall.CardByName(r.Context(), name)
+	if err != nil {
+		status := http.StatusBadGateway
+		msg := err.Error()
+		if scryfall.IsNotFound(err) {
+			status = http.StatusNotFound
+			msg = "card not found on Scryfall"
+		}
+		writeError(w, status, msg)
+		return
+	}
+
+	var updated domain.DeckCard
+	err = h.Decks.Update(func(decks []domain.Deck) ([]domain.Deck, error) {
+		for i := range decks {
+			if decks[i].ID != deckID {
+				continue
+			}
+			for j := range decks[i].Cards {
+				if decks[i].Cards[j].ID != cardID {
+					continue
+				}
+				decks[i].Cards[j].ScryfallID = card.ID
+				decks[i].Cards[j].OracleID = card.OracleID
+				if card.Set != "" {
+					decks[i].Cards[j].SetCode = card.Set
+				}
+				if card.CollectorNumber != "" {
+					decks[i].Cards[j].CollectorNumber = card.CollectorNumber
+				}
+				if card.ImageThumb != "" {
+					decks[i].Cards[j].ImageSmall = card.ImageThumb
+				}
+				cmc := card.CMC
+				decks[i].Cards[j].CMC = &cmc
+				decks[i].Cards[j].Colors = append([]string{}, card.Colors...)
+				if card.TypeLine != "" {
+					decks[i].Cards[j].TypeLine = card.TypeLine
+				}
+				if card.Name != "" {
+					decks[i].Cards[j].NameEN = card.Name
+					decks[i].Cards[j].NameKey = cardname.Key(card.Name)
+				}
+				updated = decks[i].Cards[j]
+				return decks, nil
+			}
+			return nil, errDeckCardNotFound
+		}
+		return nil, errDeckNotFound
+	})
+	if errors.Is(err, errDeckNotFound) {
+		writeError(w, http.StatusNotFound, "deck not found")
+		return
+	}
+	if errors.Is(err, errDeckCardNotFound) {
+		writeError(w, http.StatusNotFound, "deck card not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save deck")
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
 func (h *Handlers) getDeckWant(w http.ResponseWriter, r *http.Request) {
 	deck, err := h.findDeck(r.PathValue("id"))
 	if errors.Is(err, errDeckNotFound) {
@@ -403,9 +538,18 @@ func validPool(pool string) bool {
 	return pool == "exclusive" || pool == "shared"
 }
 
+func validFormat(format string) bool {
+	switch format {
+	case "", "commander", "standard", "modern", "pioneer", "pauper", "legacy", "vintage", "brawl", "other":
+		return true
+	default:
+		return false
+	}
+}
+
 func validSection(section string) bool {
 	switch section {
-	case "commander", "mainboard", "sideboard", "maybeboard", "considering":
+	case "commander", "commandante", "mainboard", "sideboard", "maybeboard", "considering":
 		return true
 	default:
 		return false

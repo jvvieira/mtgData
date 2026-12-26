@@ -146,3 +146,19 @@ func TestWishWantDoesNotAffectGeneralWant(t *testing.T) {
 		t.Fatalf("general want should ignore wishlists, got %+v", body.Rows)
 	}
 }
+
+func TestAddWishCardStoresPrintingAndOracleID(t *testing.T) {
+	env := newWishTestEnv(t)
+	env.seedWishLists(t, []domain.WishList{{ID: "w1", Name: "W", Cards: []domain.WishCard{}}})
+	rec := env.do(t, http.MethodPost, "/api/wishlists/w1/cards", map[string]any{
+		"nameEn": "Lightning Bolt", "quantity": 1,
+		"scryfallId": "print-msc", "oracleId": "oracle-bolt", "setCode": "msc", "collectorNumber": "806",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	card := decodeBody[domain.WishCard](t, rec)
+	if card.ScryfallID != "print-msc" || card.OracleID != "oracle-bolt" || card.SetCode != "msc" || card.CollectorNumber != "806" {
+		t.Fatalf("card = %+v", card)
+	}
+}

@@ -14,6 +14,7 @@ import (
 
 type Card struct {
 	ID              string   `json:"id"`
+	OracleID        string   `json:"oracleId"`
 	Name            string   `json:"name"`
 	Set             string   `json:"set"`
 	CollectorNumber string   `json:"collectorNumber"`
@@ -161,6 +162,7 @@ func (c *HTTPClient) CardByName(ctx context.Context, name string) (Card, error) 
 
 type cardPayload struct {
 	ID              string            `json:"id"`
+	OracleID        string            `json:"oracle_id"`
 	Name            string            `json:"name"`
 	Set             string            `json:"set"`
 	CollectorNumber string            `json:"collector_number"`
@@ -193,6 +195,7 @@ func (p cardPayload) toCard() Card {
 	}
 	return Card{
 		ID:              p.ID,
+		OracleID:        p.OracleID,
 		Name:            p.Name,
 		Set:             p.Set,
 		CollectorNumber: p.CollectorNumber,

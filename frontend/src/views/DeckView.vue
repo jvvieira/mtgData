@@ -13,21 +13,39 @@ const loading = ref(false);
 const error = ref("");
 const message = ref("");
 const enriching = ref(false);
+const cardErrors = ref<Record<string, string>>({});
+const resolving = ref<Record<string, boolean>>({});
 
 const editName = ref("");
 const editPool = ref<"exclusive" | "shared">("exclusive");
+const editFormat = ref("");
 const pasteText = ref("");
+const editingMeta = ref(false);
 
 const searchQ = ref("");
 const results = ref<ScryfallCard[]>([]);
 const addSection = ref("mainboard");
 const addQuantity = ref(1);
-const viewMode = ref<"list" | "grid">("list");
-const gridCols = ref<3 | 5>(3);
-const groupBy = ref<"section" | "color" | "type" | "cmc">("section");
-const sortBy = ref<"name" | "cmc">("name");
+const viewMode = ref<"list" | "grid">("grid");
+const gridCols = ref<3 | 4 | 5>(5);
+const groupBy = ref<"type" | "color" | "cmc" | "name">("type");
+const sortBy = ref<"name" | "cmc">("cmc");
 
-const SECTIONS = ["commandante", "mainboard", "sideboard"];
+const SECTIONS = ["commander", "mainboard", "sideboard"];
+const SECTION_LABELS: Record<string, string> = { commander: "Commander", mainboard: "Mainboard", sideboard: "Sideboard" };
+const FORMATS = [
+  { value: "commander", label: "Commander" },
+  { value: "standard", label: "Standard" },
+  { value: "modern", label: "Modern" },
+  { value: "pioneer", label: "Pioneer" },
+  { value: "pauper", label: "Pauper" },
+  { value: "legacy", label: "Legacy" },
+  { value: "vintage", label: "Vintage" },
+  { value: "brawl", label: "Brawl" },
+  { value: "other", label: "Outro" },
+];
+const formatLabel = (v?: string) => FORMATS.find((f) => f.value === v)?.label || v || "—";
+const poolLabel = (v?: string) => (v === "shared" ? "Compartilhado" : "Exclusivo");
 
 function colorGroup(c: { colors?: string[]; typeLine?: string }) {
   const tl = (c.typeLine || "").toLowerCase();
@@ -62,26 +80,14 @@ function sortCards<T extends { nameEn?: string; name?: string; cmc?: number | nu
   });
 }
 
-const grouped = computed(() => {
-  const cards = sortCards(deck.value?.cards || []);
-  const map = new Map<string, DeckCard[]>();
-  for (const c of cards) {
-    let key = c.section || "mainboard";
-    if (groupBy.value === "color") key = colorGroup(c);
-    else if (groupBy.value === "type") key = typeGroup(c);
-    else if (groupBy.value === "cmc") key = cmcGroup(c);
-    if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(c);
-  }
-  const keys = [...map.keys()].sort((a, b) => {
-    if (groupBy.value === "section") {
-      const ia = SECTIONS.indexOf(a);
-      const ib = SECTIONS.indexOf(b);
-      if (ia >= 0 && ib >= 0) return ia - ib;
-      if (ia >= 0) return -1;
-      if (ib >= 0) return 1;
-      return a.localeCompare(b);
-    }
+function groupKey(c: DeckCard) {
+  if (groupBy.value === "color") return colorGroup(c);
+  if (groupBy.value === "type") return typeGroup(c);
+  if (groupBy.value === "cmc") return cmcGroup(c);
+  return (c.nameEn || "")[0]?.toUpperCase() || "#";
+}
+function sortGroupKeys(keys: string[]) {
+  return [...keys].sort((a, b) => {
     if (groupBy.value === "cmc") {
       const na = a === "CMC ?" ? 999 : Number(a.replace("CMC ", ""));
       const nb = b === "CMC ?" ? 999 : Number(b.replace("CMC ", ""));
@@ -89,16 +95,60 @@ const grouped = computed(() => {
     }
     return a.localeCompare(b);
   });
-  return keys.map((key) => ({ key, cards: map.get(key)! }));
+}
+
+const sections = computed(() => {
+  const cards = sortCards(deck.value?.cards || []);
+  const bySection = new Map<string, DeckCard[]>();
+  for (const c of cards) {
+    const sec = c.section || "mainboard";
+    if (!bySection.has(sec)) bySection.set(sec, []);
+    bySection.get(sec)!.push(c);
+  }
+  const keys = [...bySection.keys()].sort((a, b) => {
+    const ia = SECTIONS.indexOf(a);
+    const ib = SECTIONS.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b);
+  });
+  return keys.map((sec) => {
+    const secCards = bySection.get(sec)!;
+    const map = new Map<string, DeckCard[]>();
+    for (const c of secCards) {
+      const key = groupKey(c);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(c);
+    }
+    const gkeys = sortGroupKeys([...map.keys()]);
+    const total = secCards.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+    return {
+      key: sec,
+      label: SECTION_LABELS[sec] || sec,
+      total,
+      groups: gkeys.map((key) => {
+        const cards = map.get(key)!;
+        const groupTotal = cards.reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
+        return { key, cards, total: groupTotal };
+      }),
+    };
+  });
 });
+
+function syncMeta() {
+  if (!deck.value) return;
+  editName.value = deck.value.name;
+  editPool.value = deck.value.pool;
+  editFormat.value = deck.value.format || "";
+}
 
 async function load() {
   loading.value = true;
   error.value = "";
   try {
     deck.value = await api.getDeck(deckId);
-    editName.value = deck.value.name;
-    editPool.value = deck.value.pool;
+    syncMeta();
   } catch (e: any) {
     error.value = e?.message || "erro ao carregar deck";
   } finally {
@@ -106,11 +156,22 @@ async function load() {
   }
 }
 
+function startEditMeta() {
+  syncMeta();
+  editingMeta.value = true;
+}
+
+function cancelEditMeta() {
+  syncMeta();
+  editingMeta.value = false;
+}
+
 async function saveMeta() {
   if (!deck.value || !editName.value.trim()) return;
   try {
-    deck.value = await api.updateDeck(deckId, { name: editName.value.trim(), pool: editPool.value });
+    deck.value = await api.updateDeck(deckId, { name: editName.value.trim(), pool: editPool.value, format: editFormat.value || "" });
     message.value = "Deck atualizado";
+    editingMeta.value = false;
   } catch (e: any) {
     error.value = e?.message || "erro ao salvar deck";
   }
@@ -141,7 +202,11 @@ async function search() {
 async function addCard(card: ScryfallCard) {
   try {
     await api.addDeckCard(deckId, {
+      scryfallId: card.id,
+      oracleId: card.oracleId,
       nameEn: card.name,
+      setCode: card.set,
+      collectorNumber: card.collectorNumber,
       quantity: addQuantity.value || 1,
       section: addSection.value,
       imageSmall: card.imageThumb,
@@ -200,6 +265,43 @@ async function enrichDeckImages() {
   }
 }
 
+function missingDetails(c: DeckCard) {
+  return !c.imageSmall || !c.typeLine || c.cmc === undefined || c.cmc === null;
+}
+
+function showCardError(c: DeckCard) {
+  const msg = cardErrors.value[c.id] || "Sem detalhes/imagem (não resolvido no Scryfall).";
+  window.alert(`${c.nameEn}: ${msg}`);
+}
+
+async function resolveCard(c: DeckCard) {
+  resolving.value = { ...resolving.value, [c.id]: true };
+  error.value = "";
+  try {
+    const updated = await api.resolveDeckCard(deckId, c.id);
+    c.scryfallId = updated.scryfallId;
+    c.oracleId = updated.oracleId;
+    c.setCode = updated.setCode;
+    c.collectorNumber = updated.collectorNumber;
+    c.imageSmall = updated.imageSmall;
+    c.cmc = updated.cmc;
+    c.colors = updated.colors;
+    c.typeLine = updated.typeLine;
+    c.nameEn = updated.nameEn;
+    c.nameKey = updated.nameKey;
+    const next = { ...cardErrors.value };
+    delete next[c.id];
+    cardErrors.value = next;
+    message.value = `${updated.nameEn} atualizada.`;
+  } catch (e: any) {
+    const msg = e?.message || "erro ao resolver carta";
+    cardErrors.value = { ...cardErrors.value, [c.id]: msg };
+    error.value = msg;
+  } finally {
+    resolving.value = { ...resolving.value, [c.id]: false };
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -220,26 +322,56 @@ onMounted(load);
     <template v-else-if="deck">
       <div class="grid gap-6 lg:grid-cols-2">
         <UCard>
-          <template #header><h3 class="text-base font-semibold text-slate-900">Detalhes</h3></template>
-          <div class="flex flex-wrap gap-3">
-            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
-              <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </label>
-            <label class="text-sm text-slate-700">Pool
-              <select v-model="editPool" data-testid="edit-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="exclusive">Exclusivo</option>
-                <option value="shared">Compartilhado</option>
-              </select>
-            </label>
+          <template #header>
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-base font-semibold text-slate-900">Detalhes</h3>
+              <UButton v-if="!editingMeta" color="neutral" variant="ghost" size="sm" icon="i-lucide-pencil" data-testid="edit-meta-btn" @click="startEditMeta">Editar</UButton>
+            </div>
+          </template>
+
+          <div v-if="!editingMeta" class="grid gap-4 sm:grid-cols-3" data-testid="meta-display">
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Nome</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-name">{{ deck.name }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Formato</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-format">{{ formatLabel(deck.format) }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Pool</p>
+              <p class="mt-1 text-sm text-slate-900" data-testid="meta-pool">{{ poolLabel(deck.pool) }}</p>
+            </div>
           </div>
-          <div class="mt-4">
-            <UButton color="primary" data-testid="save-meta" @click="saveMeta">Salvar</UButton>
-          </div>
-          <div class="mt-5 border-t border-slate-100 pt-4">
-            <label class="block text-sm text-slate-700">Colar decklist (substitui a lista inteira)
-              <textarea v-model="pasteText" data-testid="paste-text" rows="5" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
-            </label>
-            <div class="mt-3"><UButton color="neutral" variant="soft" data-testid="replace-text" @click="replaceText">Substituir lista</UButton></div>
+
+          <div v-else class="space-y-4">
+            <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
+              <label class="text-sm text-slate-700">Nome
+                <input v-model="editName" data-testid="edit-name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label class="text-sm text-slate-700">Formato
+                <select v-model="editFormat" data-testid="edit-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">Selecione...</option>
+                  <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
+                </select>
+              </label>
+              <label class="text-sm text-slate-700">Pool
+                <select v-model="editPool" data-testid="edit-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="exclusive">Exclusivo</option>
+                  <option value="shared">Compartilhado</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton color="primary" data-testid="save-meta" @click="saveMeta">Salvar</UButton>
+              <UButton color="neutral" variant="ghost" data-testid="cancel-meta" @click="cancelEditMeta">Cancelar</UButton>
+            </div>
+            <div class="border-t border-slate-100 pt-4">
+              <label class="block text-sm text-slate-700">Colar decklist (substitui a lista inteira)
+                <textarea v-model="pasteText" data-testid="paste-text" rows="5" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
+              </label>
+              <div class="mt-3"><UButton color="neutral" variant="soft" data-testid="replace-text" @click="replaceText">Substituir lista</UButton></div>
+            </div>
           </div>
         </UCard>
 
@@ -254,9 +386,9 @@ onMounted(load);
           <div class="mt-3 flex flex-wrap items-end gap-3">
             <label class="text-sm text-slate-700">Seção
               <select v-model="addSection" data-testid="add-section" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <option value="commandante">commandante</option>
-                <option value="mainboard">mainboard</option>
-                <option value="sideboard">sideboard</option>
+                <option value="commander">Commander</option>
+                <option value="mainboard">Mainboard</option>
+                <option value="sideboard">Sideboard</option>
               </select>
             </label>
             <label class="text-sm text-slate-700">Qtd
@@ -283,15 +415,16 @@ onMounted(load);
         <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
           <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
             <option :value="3">3</option>
+            <option :value="4">4</option>
             <option :value="5">5</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-slate-700">Agrupar
           <select v-model="groupBy" data-testid="group-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
-            <option value="section">Seção</option>
-            <option value="color">Cor</option>
             <option value="type">Tipo</option>
+            <option value="color">Cor</option>
             <option value="cmc">CMC</option>
+            <option value="name">Nome</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-slate-700">Ordenar
@@ -302,62 +435,84 @@ onMounted(load);
         </label>
       </div>
 
-      <UCard v-for="group in grouped" :key="group.key">
+      <UCard v-for="sec in sections" :key="sec.key">
         <template #header>
-          <h3 class="text-base font-semibold capitalize text-slate-900">{{ group.key }} <span class="text-sm font-normal text-slate-500">({{ group.cards.length }})</span></h3>
+          <h3 class="text-base font-semibold text-slate-900">{{ sec.label }} <span class="text-sm font-normal text-slate-500">({{ sec.total }})</span></h3>
         </template>
-        <div v-if="viewMode === 'list'" class="overflow-x-auto">
-          <table class="min-w-full text-sm">
-            <thead>
-              <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th class="px-3 py-3">Img</th>
-                <th class="px-3 py-3">Nome</th>
-                <th class="px-3 py-3">Qtd</th>
-                <th class="px-3 py-3">Seção</th>
-                <th class="px-3 py-3"></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="c in group.cards" :key="c.id">
-                <td class="px-3 py-2"><CardThumb :src="c.imageSmall" :alt="c.nameEn" :size="32" /></td>
-                <td class="px-3 py-2 font-medium text-slate-900">{{ c.nameEn }}</td>
-                <td class="px-3 py-2">
-                  <input type="number" min="1" v-model.number="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c)" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </td>
-                <td class="px-3 py-2">
-                  <select :value="c.section" :data-testid="'section-' + c.id" @change="changeSection(c, $event)" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                    <option value="commandante">commandante</option>
-                    <option value="mainboard">mainboard</option>
-                    <option value="sideboard">sideboard</option>
-                  </select>
-                </td>
-                <td class="px-3 py-2">
-                  <UButton size="xs" color="error" variant="ghost" :data-testid="'remove-' + c.id" @click="removeCard(c)">Remover</UButton>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'">
-          <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-            <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
-              <img v-if="c.imageSmall" :src="c.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
-              <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">sem imagem</div>
+        <div class="space-y-6">
+          <div v-for="group in sec.groups" :key="group.key">
+            <h4 class="mb-3 text-sm font-semibold text-slate-700">{{ group.key }} <span class="font-normal text-slate-500">({{ group.total }})</span></h4>
+            <div v-if="viewMode === 'list'" class="overflow-x-auto">
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <th class="px-3 py-3">Img</th>
+                    <th class="px-3 py-3">Nome</th>
+                    <th class="px-3 py-3"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr v-for="c in group.cards" :key="c.id">
+                    <td class="px-3 py-2"><CardThumb :src="c.imageSmall" :alt="c.nameEn" :size="32" /></td>
+                    <td class="px-3 py-2 font-medium text-slate-900"><span class="text-slate-500">{{ c.quantity }}x</span> {{ c.nameEn }} <span v-if="c.setCode" class="text-xs uppercase text-slate-400">({{ c.setCode }})</span></td>
+                    <td class="px-3 py-2">
+                      <UButton size="xs" color="error" variant="ghost" :data-testid="'remove-' + c.id" @click="removeCard(c)">Remover</UButton>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <div class="mt-2 min-h-[2.5rem] text-sm font-medium leading-tight text-slate-900">{{ c.nameEn }}</div>
-            <div class="mt-2 flex items-center gap-2">
-              <label class="text-xs text-slate-500">Qtd</label>
-              <input type="number" min="1" v-model.number="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c)" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-sm" />
-            </div>
-            <div class="mt-2">
-              <select :value="c.section" :data-testid="'section-' + c.id" @change="changeSection(c, $event)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
-                <option value="commandante">commandante</option>
-                <option value="mainboard">mainboard</option>
-                <option value="sideboard">sideboard</option>
-              </select>
-            </div>
-            <div class="mt-2">
-              <UButton size="xs" color="error" variant="ghost" block :data-testid="'remove-' + c.id" @click="removeCard(c)">Remover</UButton>
+            <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
+              <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                <div class="relative aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
+                  <img v-if="c.imageSmall" :src="c.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
+                  <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">sem imagem</div>
+                  <div class="absolute right-1.5 top-1.5 flex items-center gap-1">
+                    <button
+                      v-if="missingDetails(c) || cardErrors[c.id]"
+                      type="button"
+                      :data-testid="'resolve-error-' + c.id"
+                      class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-red-600 shadow ring-1 ring-red-200 hover:bg-red-50"
+                      :title="cardErrors[c.id] || 'Sem detalhes/imagem. Clique para ver o erro.'"
+                      aria-label="Ver erro"
+                      @click="showCardError(c)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" />
+                      </svg>
+                    </button>
+                    <button
+                      v-if="missingDetails(c) || cardErrors[c.id]"
+                      type="button"
+                      :data-testid="'resolve-' + c.id"
+                      class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-slate-600 shadow ring-1 ring-slate-200 hover:text-green-700 disabled:opacity-50"
+                      :title="resolving[c.id] ? 'Buscando...' : 'Buscar detalhes novamente'"
+                      aria-label="Buscar detalhes novamente"
+                      :disabled="!!resolving[c.id]"
+                      @click="resolveCard(c)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" :class="resolving[c.id] ? 'animate-spin' : ''">
+                        <path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H4.598a.75.75 0 0 0-.75.75v3.634a.75.75 0 0 0 1.5 0v-1.834l.277.277a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39l.424.046ZM10 3a6.97 6.97 0 0 0-4.95 2.05l-.277.277V3.493a.75.75 0 0 0-1.5 0v3.634c0 .414.336.75.75.75h3.634a.75.75 0 0 0 0-1.5H5.224l.312-.311A5.5 5.5 0 0 1 14.737 8.53a.75.75 0 1 0 1.45-.388A7.001 7.001 0 0 0 10 3Z" clip-rule="evenodd" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      :data-testid="'remove-' + c.id"
+                      class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-500 shadow ring-1 ring-slate-200 hover:text-red-600"
+                      title="Remover"
+                      aria-label="Remover"
+                      @click="removeCard(c)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4">
+                        <path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022 1.005 11.36A2.75 2.75 0 0 0 7.758 19.75h4.484a2.75 2.75 0 0 0 2.739-2.439l1.005-11.36.149.022a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z" clip-rule="evenodd" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="mt-2 text-sm font-medium leading-tight text-slate-900">
+                  <span class="text-slate-500">{{ c.quantity }}x</span> {{ c.nameEn }} <span v-if="c.setCode" class="text-xs uppercase text-slate-400">({{ c.setCode }})</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"jvvieira-mtgdata/internal/domain"
@@ -244,6 +245,8 @@ func sortItems(items []domain.InventoryItem, sortKey, dir string) {
 					cmp = 1
 				}
 			}
+		case "collector":
+			cmp = compareCollectorNumber(a.CollectorNumber, b.CollectorNumber)
 		case "name", "":
 			na, nb := strings.ToLower(a.NameEn), strings.ToLower(b.NameEn)
 			if na != nb {
@@ -274,13 +277,17 @@ func sortItems(items []domain.InventoryItem, sortKey, dir string) {
 			}
 		}
 		if cmp == 0 {
-			na, nb := strings.ToLower(a.NameEn), strings.ToLower(b.NameEn)
-			if na != nb {
-				return na < nb
-			}
 			sa, sb := strings.ToLower(a.SetCode), strings.ToLower(b.SetCode)
 			if sa != sb {
 				return sa < sb
+			}
+			cn := compareCollectorNumber(a.CollectorNumber, b.CollectorNumber)
+			if cn != 0 {
+				return cn < 0
+			}
+			na, nb := strings.ToLower(a.NameEn), strings.ToLower(b.NameEn)
+			if na != nb {
+				return na < nb
 			}
 			return a.ID < b.ID
 		}
@@ -309,6 +316,52 @@ func compareCMC(a, b *float64) int {
 		return 1
 	}
 	return 0
+}
+
+func compareCollectorNumber(a, b string) int {
+	an, asuf, aok := parseCollectorNumber(a)
+	bn, bsuf, bok := parseCollectorNumber(b)
+	if !aok && !bok {
+		return strings.Compare(strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b)))
+	}
+	if !aok {
+		return 1
+	}
+	if !bok {
+		return -1
+	}
+	if an != bn {
+		if an < bn {
+			return -1
+		}
+		return 1
+	}
+	if asuf != bsuf {
+		if asuf < bsuf {
+			return -1
+		}
+		return 1
+	}
+	return strings.Compare(strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b)))
+}
+
+func parseCollectorNumber(v string) (num int, suffix string, ok bool) {
+	s := strings.TrimSpace(v)
+	if s == "" {
+		return 0, "", false
+	}
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i == 0 {
+		return 0, strings.ToLower(s), false
+	}
+	n, err := strconv.Atoi(s[:i])
+	if err != nil {
+		return 0, strings.ToLower(s), false
+	}
+	return n, strings.ToLower(strings.TrimSpace(s[i:])), true
 }
 
 func colorRank(it domain.InventoryItem) int {

@@ -15,8 +15,14 @@ export default defineConfig({
     }),
   ],
   server: {
+    host: true,
+    port: 5173,
+    strictPort: true,
+    watch: {
+      usePolling: true,
+    },
     proxy: {
-      "/api": "http://localhost:8081",
+      "/api": process.env.API_PROXY_TARGET || "http://localhost:8081",
     },
   },
   test: {

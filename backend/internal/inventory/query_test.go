@@ -123,6 +123,30 @@ func TestSortsByNameColorSetQuantityCMC(t *testing.T) {
 	}
 }
 
+func TestSortByCollectorNumber(t *testing.T) {
+	items := []domain.InventoryItem{
+		{ID: "1", NameEn: "Card Ten", NameKey: "card ten", SetCode: "lea", CollectorNumber: "10", Quantity: 1},
+		{ID: "2", NameEn: "Card Two", NameKey: "card two", SetCode: "lea", CollectorNumber: "2", Quantity: 1},
+		{ID: "3", NameEn: "Card Two A", NameKey: "card two a", SetCode: "lea", CollectorNumber: "2a", Quantity: 1},
+		{ID: "4", NameEn: "Card Special", NameKey: "card special", SetCode: "lea", CollectorNumber: "S1", Quantity: 1},
+	}
+	rows, total := Query(items, Params{Sort: "collector", Dir: "asc", PageSize: 100})
+	if total != 4 {
+		t.Fatalf("total=%d", total)
+	}
+	got := names(rows)
+	want := []string{"Card Two", "Card Two A", "Card Ten", "Card Special"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("asc order=%v want=%v", got, want)
+		}
+	}
+	rows, _ = Query(items, Params{Sort: "collector", Dir: "desc", PageSize: 100})
+	if rows[0].NameEn != "Card Special" || rows[3].NameEn != "Card Two" {
+		t.Fatalf("desc order=%v", names(rows))
+	}
+}
+
 func TestPaginationReturnsTotal(t *testing.T) {
 	items := sampleItems()
 	rows, total := Query(items, Params{Sort: "name", Dir: "asc", Page: 2, PageSize: 2})

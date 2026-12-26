@@ -9,7 +9,21 @@ const message = ref("");
 
 const newName = ref("");
 const newPool = ref<"exclusive" | "shared">("exclusive");
+const newFormat = ref("");
 const newText = ref("");
+
+const FORMATS = [
+  { value: "commander", label: "Commander" },
+  { value: "standard", label: "Standard" },
+  { value: "modern", label: "Modern" },
+  { value: "pioneer", label: "Pioneer" },
+  { value: "pauper", label: "Pauper" },
+  { value: "legacy", label: "Legacy" },
+  { value: "vintage", label: "Vintage" },
+  { value: "brawl", label: "Brawl" },
+  { value: "other", label: "Outro" },
+];
+const formatLabel = (v?: string) => FORMATS.find((f) => f.value === v)?.label || v || "";
 
 async function load() {
   loading.value = true;
@@ -29,11 +43,13 @@ async function create() {
     await api.createDeck({
       name: newName.value.trim(),
       pool: newPool.value,
+      format: newFormat.value || undefined,
       text: newText.value || undefined,
     });
     message.value = `Deck "${newName.value.trim()}" criado`;
     newName.value = "";
     newPool.value = "exclusive";
+    newFormat.value = "";
     newText.value = "";
     await load();
   } catch (e: any) {
@@ -74,6 +90,7 @@ onMounted(load);
           <li v-for="d in decks" :key="d.id" class="flex flex-wrap items-center gap-3 py-3">
             <RouterLink :to="`/decks/${d.id}`" class="min-w-[140px] flex-1 font-semibold text-slate-900 hover:text-green-700">{{ d.name }}</RouterLink>
             <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{{ d.pool === 'exclusive' ? 'exclusivo' : 'compartilhado' }}</span>
+            <span v-if="d.format" class="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">{{ formatLabel(d.format) }}</span>
             <span class="text-xs text-slate-500">{{ d.cards.length }} cartas</span>
             <UButton size="xs" color="error" variant="ghost" :data-testid="'delete-deck-' + d.id" @click="remove(d.id, d.name)">Excluir</UButton>
           </li>
@@ -84,12 +101,18 @@ onMounted(load);
       <UCard>
         <template #header><h3 class="text-base font-semibold text-slate-900">Novo deck</h3></template>
         <div class="space-y-4">
-          <div class="flex flex-wrap gap-3">
-            <label class="min-w-[180px] flex-1 text-sm text-slate-700">Nome
+          <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
+            <label class="text-sm text-slate-700">Nome
               <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </label>
+            <label class="text-sm text-slate-700">Formato
+              <select v-model="newFormat" data-testid="new-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                <option value="">Selecione...</option>
+                <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
+              </select>
+            </label>
             <label class="text-sm text-slate-700">Pool
-              <select v-model="newPool" data-testid="new-pool" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+              <select v-model="newPool" data-testid="new-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                 <option value="exclusive">Exclusivo</option>
                 <option value="shared">Compartilhado</option>
               </select>

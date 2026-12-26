@@ -135,4 +135,72 @@ describe("InventoryView", () => {
       expect(input.element.parentElement?.className || "").toContain("w-full");
     }
   });
+
+  it("groups by set and sorts by collector number within set", async () => {
+    listInventory.mockResolvedValue({
+      items: [
+        { id: "i1", locationId: "l1", nameEn: "Card B", setCode: "mh2", collectorNumber: "10", quantity: 1, color: "R", colors: ["R"], cmc: 2, imageSmall: "", enriched: true, manual: false, nameKey: "card b" },
+        { id: "i2", locationId: "l1", nameEn: "Card A", setCode: "mh2", collectorNumber: "2", quantity: 1, color: "R", colors: ["R"], cmc: 2, imageSmall: "", enriched: true, manual: false, nameKey: "card a" },
+        { id: "i3", locationId: "l1", nameEn: "Card C", setCode: "lea", collectorNumber: "1", quantity: 1, color: "U", colors: ["U"], cmc: 1, imageSmall: "", enriched: true, manual: false, nameKey: "card c" },
+      ],
+      total: 3, totalCards: 3, distinctNames: 3,
+    });
+    const w = mount(InventoryView);
+    await flushPromises();
+
+    await w.find('[data-testid="group-by"]').setValue("set");
+    await w.find('[data-testid="sort-by"]').setValue("collector");
+    await flushPromises();
+
+    const text = w.text();
+    expect(text).toContain("LEA");
+    expect(text).toContain("MH2");
+    // within MH2, collector 2 comes before 10 (numeric, not lexicographic)
+    expect(text.indexOf("Card A")).toBeLessThan(text.indexOf("Card B"));
+  });
+
+  it("paginates results and resets to page 1 when filters change", async () => {
+    listInventory.mockResolvedValue({ ...sample, total: 250 });
+    const w = mount(InventoryView);
+    await flushPromises();
+    expect(w.find('[data-testid="page-indicator"]').text()).toContain("Página 1 de 3");
+    expect(w.find('[data-testid="page-prev"]').attributes("disabled")).toBeDefined();
+
+    await w.find('[data-testid="page-next"]').trigger("click");
+    await flushPromises();
+    let last = listInventory.mock.calls[listInventory.mock.calls.length - 1][0];
+    expect(last.page).toBe(2);
+    expect(last.pageSize).toBe(100);
+    expect(w.find('[data-testid="page-indicator"]').text()).toContain("Página 2 de 3");
+
+    expect(w.find('[data-testid="page-size"]').findAll("option").map((o) => o.attributes("value"))).toEqual(["9", "12", "20", "50", "100", "200"]);
+
+    await w.find('[data-testid="page-size"]').setValue("50");
+    await flushPromises();
+    last = listInventory.mock.calls[listInventory.mock.calls.length - 1][0];
+    expect(last.page).toBe(1);
+    expect(last.pageSize).toBe(50);
+    expect(w.find('[data-testid="page-indicator"]').text()).toContain("Página 1 de 5");
+
+    await w.find('[data-testid="page-next"]').trigger("click");
+    await flushPromises();
+    expect(listInventory.mock.calls[listInventory.mock.calls.length - 1][0].page).toBe(2);
+    vi.useFakeTimers();
+    await w.find('[data-testid="filter-q"]').setValue("will");
+    vi.advanceTimersByTime(300);
+    await flushPromises();
+    vi.useRealTimers();
+    expect(listInventory.mock.calls[listInventory.mock.calls.length - 1][0].page).toBe(1);
+  });
+
+  it("allows showing 4 cards per row in grid view", async () => {
+    const w = mount(InventoryView);
+    await flushPromises();
+    await w.find('[data-testid="view-grid"]').trigger("click");
+    await w.find('[data-testid="grid-cols"]').setValue("4");
+    await flushPromises();
+    const grid = w.find(".grid.gap-4");
+    expect(grid.classes().join(" ")).toContain("lg:grid-cols-4");
+    expect(grid.classes().join(" ")).not.toContain("lg:grid-cols-5");
+  });
 });

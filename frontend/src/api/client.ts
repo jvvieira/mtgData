@@ -1,5 +1,7 @@
 export type InventoryItem = {
   id: string;
+  scryfallId?: string;
+  oracleId?: string;
   locationId: string;
   nameEn: string;
   namePt?: string;
@@ -36,8 +38,12 @@ export type Location = {
 
 export type DeckCard = {
   id: string;
+  scryfallId?: string;
+  oracleId?: string;
   nameEn: string;
   nameKey: string;
+  setCode?: string;
+  collectorNumber?: string;
   quantity: number;
   section: string;
   imageSmall?: string;
@@ -50,11 +56,12 @@ export type Deck = {
   id: string;
   name: string;
   pool: "exclusive" | "shared";
+  format?: string;
   createdAt: string;
   cards: DeckCard[];
 };
 
-export type WishCard = { id: string; nameEn: string; nameKey: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string };
+export type WishCard = { id: string; scryfallId?: string; oracleId?: string; nameEn: string; nameKey: string; setCode?: string; collectorNumber?: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string };
 export type WishList = { id: string; name: string; createdAt: string; cards: WishCard[] };
 export type WantDeckRef = { id: string; name: string; pool: string };
 export type WantRow = {
@@ -68,7 +75,7 @@ export type WantRow = {
   decks?: WantDeckRef[];
 };
 export type ScryfallCard = {
-  id: string; name: string; set: string; collectorNumber: string; cmc: number; colors: string[];
+  id: string; oracleId: string; name: string; set: string; collectorNumber: string; cmc: number; colors: string[];
   rarity: string; typeLine: string; imageThumb: string; imageGrid: string;
 };
 
@@ -120,19 +127,22 @@ export const api = {
     return (await res.json()) as ImportResponse;
   },
   listDecks() { return request<Deck[]>("/api/decks"); },
-  createDeck(body: { name: string; pool: "exclusive" | "shared"; text?: string }) {
+  createDeck(body: { name: string; pool: "exclusive" | "shared"; format?: string; text?: string }) {
     return request<Deck>("/api/decks", { method: "POST", body: JSON.stringify(body) });
   },
   getDeck(id: string) { return request<Deck>(`/api/decks/${id}`); },
-  updateDeck(id: string, body: { name?: string; pool?: "exclusive" | "shared"; text?: string }) {
+  updateDeck(id: string, body: { name?: string; pool?: "exclusive" | "shared"; format?: string; text?: string }) {
     return request<Deck>(`/api/decks/${id}`, { method: "PATCH", body: JSON.stringify(body) });
   },
   deleteDeck(id: string) { return request<void>(`/api/decks/${id}`, { method: "DELETE" }); },
-  addDeckCard(deckId: string, body: { nameEn: string; quantity: number; section?: string; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
+  addDeckCard(deckId: string, body: { scryfallId?: string; oracleId?: string; nameEn: string; setCode?: string; collectorNumber?: string; quantity: number; section?: string; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
     return request<DeckCard>(`/api/decks/${deckId}/cards`, { method: "POST", body: JSON.stringify(body) });
   },
   patchDeckCard(deckId: string, cardId: string, body: { quantity?: number; section?: string }) {
     return request<DeckCard>(`/api/decks/${deckId}/cards/${cardId}`, { method: "PATCH", body: JSON.stringify(body) });
+  },
+  resolveDeckCard(deckId: string, cardId: string) {
+    return request<DeckCard>(`/api/decks/${deckId}/cards/${cardId}/resolve`, { method: "POST" });
   },
   deleteDeckCard(deckId: string, cardId: string) {
     return request<void>(`/api/decks/${deckId}/cards/${cardId}`, { method: "DELETE" });
@@ -148,7 +158,7 @@ export const api = {
   createWishList(body: { name: string }) { return request<WishList>("/api/wishlists", { method: "POST", body: JSON.stringify(body) }); },
   renameWishList(id: string, body: { name: string }) { return request<WishList>(`/api/wishlists/${id}`, { method: "PATCH", body: JSON.stringify(body) }); },
   deleteWishList(id: string) { return request<void>(`/api/wishlists/${id}`, { method: "DELETE" }); },
-  addWishCard(id: string, body: { nameEn: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
+  addWishCard(id: string, body: { scryfallId?: string; oracleId?: string; nameEn: string; setCode?: string; collectorNumber?: string; quantity: number; imageSmall?: string; cmc?: number | null; colors?: string[]; typeLine?: string }) {
     return request<WishCard>(`/api/wishlists/${id}/cards`, { method: "POST", body: JSON.stringify(body) });
   },
   patchWishCard(listId: string, cardId: string, body: { quantity?: number }) {
@@ -159,7 +169,7 @@ export const api = {
   },
   getWishWant(id: string) { return request<{ rows: WantRow[] }>(`/api/wishlists/${id}/want`); },
   searchCards(q: string) { return request<{ cards: ScryfallCard[] }>(`/api/cards/search${qs({ q })}`); },
-  addItem(locationId: string, body: { setCode: string; collectorNumber: string; quantity: number; condition?: string; language?: string }) {
+  addItem(locationId: string, body: { scryfallId?: string; oracleId?: string; setCode: string; collectorNumber: string; quantity: number; condition?: string; language?: string }) {
     return request<InventoryItem>(`/api/locations/${locationId}/items`, { method: "POST", body: JSON.stringify(body) });
   },
   patchItem(id: string, body: { quantity?: number; locationId?: string; condition?: string; language?: string }) {

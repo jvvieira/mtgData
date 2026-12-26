@@ -14,6 +14,8 @@ import (
 var errItemNotFound = errors.New("item not found")
 
 type addItemInput struct {
+	ScryfallID      string `json:"scryfallId"`
+	OracleID        string `json:"oracleId"`
 	SetCode         string `json:"setCode"`
 	CollectorNumber string `json:"collectorNumber"`
 	Quantity        int    `json:"quantity"`
@@ -99,6 +101,8 @@ func (h *Handlers) addLocationItem(w http.ResponseWriter, r *http.Request) {
 	cmc := card.CMC
 	item := domain.InventoryItem{
 		ID:              newID(),
+		ScryfallID:      card.ID,
+		OracleID:        card.OracleID,
 		LocationID:      locationID,
 		NameEn:          card.Name,
 		SetCode:         card.Set,
