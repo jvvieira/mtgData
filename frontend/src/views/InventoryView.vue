@@ -26,6 +26,7 @@ const pageSize = ref(100);
 const PAGE_SIZES = [9, 12, 20, 50, 100, 200];
 
 const selected = ref<InventoryItem | null>(null);
+const selectedFaceIndex = ref(0);
 
 const showAdd = ref(false);
 const addLocationId = ref("");
@@ -75,18 +76,49 @@ const sortedRows = computed(() => {
   const cards = [...rows.value];
   return cards.sort((a, b) => {
     if (sortBy.value === "cmc") {
-      const ca = a.cmc ?? 999; const cb = b.cmc ?? 999;
+      const ca = a.cmc ?? 999;
+      const cb = b.cmc ?? 999;
       if (ca !== cb) return ca - cb;
+      return (a.nameEn || "").localeCompare(b.nameEn || "");
     }
     if (sortBy.value === "collector") {
       const sc = (a.setCode || "").localeCompare(b.setCode || "");
       if (sc !== 0) return sc;
       const cc = compareCollector(a.collectorNumber, b.collectorNumber);
       if (cc !== 0) return cc;
+      return (a.nameEn || "").localeCompare(b.nameEn || "");
+    }
+    // name (default): preserve API order when API is already sorting by a header field
+    // other than name/cmc/collector to avoid overriding intentional server sort.
+    if (sort.value !== "name" && sort.value !== "cmc" && sort.value !== "collector") {
+      return 0;
     }
     return (a.nameEn || "").localeCompare(b.nameEn || "");
   });
 });
+function locationName(id: string) {
+  return locations.value.find((l) => l.id === id)?.name || "—";
+}
+
+const selectedFaces = computed(() => {
+  const faces = selected.value?.faceImages || [];
+  return faces.length > 1 ? faces : [];
+});
+
+watch(selected, () => {
+  selectedFaceIndex.value = 0;
+});
+
+const selectedImage = computed(() => {
+  if (selectedFaces.value.length > 1) return selectedFaces.value[selectedFaceIndex.value] || selected.value?.imageNormal || selected.value?.imageSmall || "";
+  return selected.value?.imageNormal || selected.value?.imageSmall || "";
+});
+
+function flipSelectedFace() {
+  if (selectedFaces.value.length < 2) return;
+  selectedFaceIndex.value = (selectedFaceIndex.value + 1) % selectedFaces.value.length;
+}
+
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)));
 const pageStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * pageSize.value + 1));
 const pageEnd = computed(() => Math.min(total.value, page.value * pageSize.value));
@@ -175,6 +207,9 @@ function toggleSort(col: string) {
     sort.value = col;
     dir.value = "asc";
   }
+  if (col === "name" || col === "cmc" || col === "collector") {
+    sortBy.value = col;
+  }
   void load();
 }
 
@@ -258,6 +293,14 @@ onMounted(async () => {
 });
 
 watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
+  resetPage();
+  void load();
+});
+
+watch(sortBy, (v) => {
+  // "Ordenar" controla ordenação no servidor para que a paginação respeite a ordem escolhida.
+  sort.value = v;
+  dir.value = "asc";
   resetPage();
   void load();
 });
@@ -418,6 +461,8 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
                     <th data-testid="sort-name" class="cursor-pointer select-none transition-colors hover:text-[#2f7a52]" @click="toggleSort('name')">Nome (EN){{ sortMark('name') }}</th>
                     <th data-testid="sort-color" class="cursor-pointer select-none transition-colors hover:text-[#2f7a52]" @click="toggleSort('color')">Cor{{ sortMark('color') }}</th>
                     <th data-testid="sort-set" class="cursor-pointer select-none transition-colors hover:text-[#2f7a52]" @click="toggleSort('set')">Edição{{ sortMark('set') }}</th>
+                    <th class="!w-[72px] text-right">Nº</th>
+                    <th>Pasta</th>
                     <th data-testid="sort-quantity" class="cursor-pointer select-none text-right transition-colors hover:text-[#2f7a52]" @click="toggleSort('quantity')">Qtd{{ sortMark('quantity') }}</th>
                     <th data-testid="sort-cmc" class="cursor-pointer select-none text-right transition-colors hover:text-[#2f7a52]" @click="toggleSort('cmc')">CMC{{ sortMark('cmc') }}</th>
                   </tr>
@@ -428,17 +473,21 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
                       <CardThumb :src="it.imageSmall" :alt="it.nameEn" />
                     </td>
                     <td class="font-medium !text-[#1f2d28]">
-                      <div class="max-w-[420px] truncate">{{ it.nameEn }}</div>
+                      <div class="max-w-[360px] truncate">{{ it.nameEn }}</div>
                     </td>
                     <td class="!text-[#5d6c66] tabular-nums">{{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '—' }}</td>
                     <td>
                       <span class="pill pill-neutral">{{ it.setCode?.toUpperCase() || '—' }}</span>
                     </td>
+                    <td class="text-right tabular-nums !text-[#5d6c66]">{{ it.collectorNumber || '—' }}</td>
+                    <td class="!text-[#52625c]">
+                      <span class="block max-w-[180px] truncate" :title="locationName(it.locationId)">{{ locationName(it.locationId) }}</span>
+                    </td>
                     <td class="text-right font-medium tabular-nums !text-[#2a3834]">{{ it.quantity }}</td>
                     <td class="text-right tabular-nums !text-[#5d6c66]">{{ it.cmc ?? '—' }}</td>
                   </tr>
                   <tr v-if="group.cards.length === 0">
-                    <td colspan="6" class="px-6 py-14 text-center">
+                    <td colspan="8" class="px-6 py-14 text-center">
                       <p class="text-sm font-medium text-[#3f4d48]">Nenhuma carta encontrada</p>
                       <p class="mt-1 text-sm text-[#72807a]">Ajuste os filtros ou adicione cartas manualmente.</p>
                     </td>
@@ -456,10 +505,11 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
                   </div>
                   <div class="mt-2.5 min-h-[2.5rem] text-sm font-medium leading-snug text-[#1f2d28]">{{ it.nameEn }}</div>
                   <div class="mt-1.5 flex items-center justify-between gap-2 text-xs">
-                    <span class="pill pill-neutral">{{ it.setCode?.toUpperCase() || '—' }}</span>
+                    <span class="pill pill-neutral">{{ it.setCode?.toUpperCase() || '—' }} <span v-if="it.collectorNumber" class="opacity-70">#{{ it.collectorNumber }}</span></span>
                     <span class="font-medium tabular-nums text-[#55645e]">Qtd {{ it.quantity }}</span>
                   </div>
-                  <div class="mt-1.5 text-[11px] text-[#6d7b75]">CMC {{ it.cmc ?? '—' }} · {{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '—' }}</div>
+                  <div class="mt-1.5 text-[11px] text-[#6d7b75]">{{ locationName(it.locationId) }}</div>
+                  <div class="mt-0.5 text-[11px] text-[#6d7b75]">CMC {{ it.cmc ?? '—' }} · {{ (it.colors && it.colors.length ? it.colors.join('') : it.color) || '—' }}</div>
                 </button>
               </div>
               <div v-if="group.cards.length === 0" class="px-6 py-14 text-center">
@@ -504,8 +554,12 @@ watch([locationId, color, setCode, minQty, maxQty, minCmc, maxCmc], () => {
         <div class="grid gap-6 p-6 md:grid-cols-[280px_minmax(0,1fr)]">
           <div class="mx-auto w-full max-w-[280px]">
             <div class="overflow-hidden rounded-xl bg-[#eef2f0] ring-1 ring-[#dfe7e3] shadow-[0_8px_24px_rgba(25,35,30,0.10)]">
-              <img v-if="selected.imageNormal" :src="selected.imageNormal" :alt="selected.nameEn" class="block w-full" />
+              <img v-if="selectedImage" :src="selectedImage" :alt="selected.nameEn" class="block w-full" />
               <div v-else class="flex aspect-[63/88] items-center justify-center px-6 text-center text-sm text-[#6f7d77]">Sem imagem disponível</div>
+            </div>
+            <div v-if="selectedFaces.length > 1" class="mt-3 flex items-center justify-center gap-3">
+              <UButton color="neutral" variant="soft" size="sm" class="!rounded-lg" data-testid="flip-card-face" @click="flipSelectedFace">Virar carta</UButton>
+              <span class="text-xs text-[#6a7872]">Lado {{ selectedFaceIndex + 1 }} / {{ selectedFaces.length }}</span>
             </div>
           </div>
 

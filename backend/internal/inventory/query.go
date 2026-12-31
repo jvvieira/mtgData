@@ -246,7 +246,16 @@ func sortItems(items []domain.InventoryItem, sortKey, dir string) {
 				}
 			}
 		case "collector":
-			cmp = compareCollectorNumber(a.CollectorNumber, b.CollectorNumber)
+			sa, sb := strings.ToLower(a.SetCode), strings.ToLower(b.SetCode)
+			if sa != sb {
+				if sa < sb {
+					cmp = -1
+				} else {
+					cmp = 1
+				}
+			} else {
+				cmp = compareCollectorNumber(a.CollectorNumber, b.CollectorNumber)
+			}
 		case "name", "":
 			na, nb := strings.ToLower(a.NameEn), strings.ToLower(b.NameEn)
 			if na != nb {

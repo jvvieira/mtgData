@@ -191,3 +191,29 @@ func TestForDeckMatchesMixedOracleAndLegacyRecords(t *testing.T) {
 		t.Fatalf("rows2 = %+v, want owned 1 missing 1", rows2)
 	}
 }
+
+func TestForDeckIncludesTypeLineAndSetCode(t *testing.T) {
+	deck := domain.Deck{ID: "d1", Name: "D", Pool: "exclusive", Cards: []domain.DeckCard{
+		{NameEN: "Gingerbread Cabin", NameKey: "gingerbread cabin", TypeLine: "Artifact Land", SetCode: "eld", Quantity: 1},
+	}}
+	rows := ForDeck(deck, nil, false)
+	if len(rows) != 1 {
+		t.Fatalf("len(rows) = %d, want 1", len(rows))
+	}
+	if rows[0].TypeLine != "Artifact Land" || rows[0].SetCode != "eld" {
+		t.Fatalf("row = %+v, want typeLine 'Artifact Land' and setCode 'eld'", rows[0])
+	}
+}
+
+func TestGeneralIncludesTypeLineAndSetCode(t *testing.T) {
+	decks := []domain.Deck{
+		{ID: "d1", Name: "A", Pool: "exclusive", Cards: []domain.DeckCard{{NameEN: "Opt", NameKey: "opt", TypeLine: "Instant", SetCode: "dom", Quantity: 1}}},
+	}
+	rows := General(decks, nil, false)
+	if len(rows) != 1 {
+		t.Fatalf("len(rows) = %d, want 1", len(rows))
+	}
+	if rows[0].TypeLine != "Instant" || rows[0].SetCode != "dom" {
+		t.Fatalf("row = %+v, want typeLine 'Instant' and setCode 'dom'", rows[0])
+	}
+}

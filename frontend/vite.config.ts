@@ -22,7 +22,11 @@ export default defineConfig({
       usePolling: true,
     },
     proxy: {
-      "/api": process.env.API_PROXY_TARGET || "http://localhost:8081",
+      "/api": {
+        target: process.env.API_PROXY_TARGET || "http://localhost:8081",
+        timeout: 300_000,
+        proxyTimeout: 300_000,
+      },
     },
   },
   test: {

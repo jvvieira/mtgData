@@ -190,6 +190,46 @@ func TestResolveDeckAndWishCardsSetsImages(t *testing.T) {
 	_ = errors.New // keep import if unused guard changes
 }
 
+func TestEnrichInventorySavesAndBackfillsFaceImages(t *testing.T) {
+	dir := t.TempDir()
+	items := store.New[domain.InventoryItem](filepath.Join(dir, "inventory.json"))
+	decks := store.New[domain.Deck](filepath.Join(dir, "decks.json"))
+	wishes := store.New[domain.WishList](filepath.Join(dir, "wishlists.json"))
+	_ = items.Update(func([]domain.InventoryItem) ([]domain.InventoryItem, error) {
+		return []domain.InventoryItem{
+			{ID: "i1", LocationID: "l1", NameEn: "Cecil, Dark Knight // Cecil, Redeemed Paladin", SetCode: "fin", CollectorNumber: "91", Quantity: 1, NameKey: "cecil"},
+			{ID: "i2", LocationID: "l1", NameEn: "Old DFC // Back", SetCode: "fin", CollectorNumber: "92", Quantity: 1, NameKey: "old dfc",
+				Enriched: true, ImageSmall: "s", ImageNormal: "n", TypeLine: "Creature // Creature", CMC: floatPtr(1), ScryfallID: "old-id", OracleID: "old-oracle"},
+		}, nil
+	})
+	card := scryfall.Card{
+		ID: "print-1", OracleID: "oracle-1", Name: "Cecil, Dark Knight // Cecil, Redeemed Paladin",
+		Set: "fin", CollectorNumber: "91", CMC: 1, TypeLine: "Legendary Creature — Human Knight // Legendary Creature — Human Knight",
+		ImageThumb: "s", ImageGrid: "n", FaceImages: []string{"https://img/front.jpg", "https://img/back.jpg"},
+	}
+	fc := &fakeClient{bySetNumber: map[string]scryfall.Card{
+		"fin:91": card,
+		"fin:92": {FaceImages: []string{"https://img/old-front.jpg", "https://img/old-back.jpg"}},
+	}}
+	svc := New(items, decks, wishes, fc)
+	enriched, remaining, err := svc.EnrichInventory(context.Background())
+	if err != nil {
+		t.Fatalf("EnrichInventory: %v", err)
+	}
+	if enriched != 2 || remaining != 0 {
+		t.Fatalf("enriched=%d remaining=%d", enriched, remaining)
+	}
+	got, _ := items.Read()
+	for _, it := range got {
+		if len(it.FaceImages) != 2 {
+			t.Fatalf("item %s faceImages=%v", it.ID, it.FaceImages)
+		}
+	}
+	if got[1].ScryfallID != "old-id" {
+		t.Fatalf("backfill overwrote enriched item: %+v", got[1])
+	}
+}
+
 func TestEnrichmentBackfillsMissingIdsOnCompleteLegacyRecords(t *testing.T) {
 	dir := t.TempDir()
 	items := store.New[domain.InventoryItem](filepath.Join(dir, "inventory.json"))

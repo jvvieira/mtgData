@@ -20,6 +20,8 @@ type Row struct {
 	Owned          int       `json:"owned"`
 	Missing        int       `json:"missing"`
 	ImageSmall     string    `json:"imageSmall,omitempty"`
+	TypeLine       string    `json:"typeLine,omitempty"`
+	SetCode        string    `json:"setCode,omitempty"`
 	IsBasicOrToken bool      `json:"isBasicOrToken"`
 	Decks          []DeckRef `json:"decks,omitempty"`
 }
@@ -67,6 +69,8 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 		needed   int
 		isBasic  bool
 		image    string
+		typeLine string
+		setCode  string
 	}
 	order := []string{}
 	byKey := map[string]*acc{}
@@ -78,10 +82,16 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 			if a.image == "" {
 				a.image = c.ImageSmall
 			}
+			if a.typeLine == "" {
+				a.typeLine = c.TypeLine
+			}
+			if a.setCode == "" {
+				a.setCode = c.SetCode
+			}
 			continue
 		}
 		order = append(order, key)
-		byKey[key] = &acc{oracleID: c.OracleID, name: c.NameEN, nameKey: nameKeyOf(c.NameKey, c.NameEN), needed: c.Quantity, isBasic: basicOrToken, image: c.ImageSmall}
+		byKey[key] = &acc{oracleID: c.OracleID, name: c.NameEN, nameKey: nameKeyOf(c.NameKey, c.NameEN), needed: c.Quantity, isBasic: basicOrToken, image: c.ImageSmall, typeLine: c.TypeLine, setCode: c.SetCode}
 	}
 
 	rows := []Row{}
@@ -107,6 +117,8 @@ func ForDeck(d domain.Deck, items []domain.InventoryItem, includeBasics bool) []
 			Owned:          ownedQty,
 			Missing:        missing,
 			ImageSmall:     img,
+			TypeLine:       a.typeLine,
+			SetCode:        a.setCode,
 			IsBasicOrToken: isBasicOrToken,
 			Decks:          []DeckRef{{ID: d.ID, Name: d.Name, Pool: d.Pool}},
 		})
@@ -125,6 +137,8 @@ func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bo
 		sharedMax int
 		isBasic   bool
 		image     string
+		typeLine  string
+		setCode   string
 		decks     []DeckRef
 		seenDeck  map[string]bool
 	}
@@ -138,6 +152,8 @@ func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bo
 		perDeckName := map[string]string{}
 		perDeckImage := map[string]string{}
 		perDeckBasic := map[string]bool{}
+		perDeckType := map[string]string{}
+		perDeckSet := map[string]string{}
 		perDeckOrder := []string{}
 		for _, c := range d.Cards {
 			key := CardKey(c.OracleID, c.NameKey, c.NameEN)
@@ -147,16 +163,24 @@ func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bo
 				perDeckName[key] = c.NameEN
 				perDeckImage[key] = c.ImageSmall
 				perDeckBasic[key] = IsBasic(c.NameEN, "")
+				perDeckType[key] = c.TypeLine
+				perDeckSet[key] = c.SetCode
 			}
 			perDeck[key] += c.Quantity
 			if perDeckImage[key] == "" {
 				perDeckImage[key] = c.ImageSmall
 			}
+			if perDeckType[key] == "" {
+				perDeckType[key] = c.TypeLine
+			}
+			if perDeckSet[key] == "" {
+				perDeckSet[key] = c.SetCode
+			}
 		}
 		for _, key := range perDeckOrder {
 			a, ok := byKey[key]
 			if !ok {
-				a = &acc{oracleID: perDeckOracle[key], name: perDeckName[key], nameKey: nameKeyOf("", perDeckName[key]), image: perDeckImage[key], isBasic: perDeckBasic[key], seenDeck: map[string]bool{}}
+				a = &acc{oracleID: perDeckOracle[key], name: perDeckName[key], nameKey: nameKeyOf("", perDeckName[key]), image: perDeckImage[key], isBasic: perDeckBasic[key], typeLine: perDeckType[key], setCode: perDeckSet[key], seenDeck: map[string]bool{}}
 				byKey[key] = a
 				order = append(order, key)
 			}
@@ -165,6 +189,12 @@ func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bo
 			}
 			if a.image == "" {
 				a.image = perDeckImage[key]
+			}
+			if a.typeLine == "" {
+				a.typeLine = perDeckType[key]
+			}
+			if a.setCode == "" {
+				a.setCode = perDeckSet[key]
 			}
 			if perDeckBasic[key] {
 				a.isBasic = true
@@ -212,6 +242,8 @@ func General(decks []domain.Deck, items []domain.InventoryItem, includeBasics bo
 			Owned:          ownedQty,
 			Missing:        missing,
 			ImageSmall:     img,
+			TypeLine:       a.typeLine,
+			SetCode:        a.setCode,
 			IsBasicOrToken: isBasicOrToken,
 			Decks:          a.decks,
 		})
@@ -272,6 +304,8 @@ func ForWishList(l domain.WishList, items []domain.InventoryItem) []Row {
 		nameKey  string
 		needed   int
 		image    string
+		typeLine string
+		setCode  string
 		isBasic  bool
 	}
 	order := []string{}
@@ -283,10 +317,16 @@ func ForWishList(l domain.WishList, items []domain.InventoryItem) []Row {
 			if a.image == "" {
 				a.image = c.ImageSmall
 			}
+			if a.typeLine == "" {
+				a.typeLine = c.TypeLine
+			}
+			if a.setCode == "" {
+				a.setCode = c.SetCode
+			}
 			continue
 		}
 		order = append(order, key)
-		byKey[key] = &acc{oracleID: c.OracleID, name: c.NameEN, nameKey: nameKeyOf(c.NameKey, c.NameEN), needed: c.Quantity, image: c.ImageSmall, isBasic: IsBasic(c.NameEN, "")}
+		byKey[key] = &acc{oracleID: c.OracleID, name: c.NameEN, nameKey: nameKeyOf(c.NameKey, c.NameEN), needed: c.Quantity, image: c.ImageSmall, typeLine: c.TypeLine, setCode: c.SetCode, isBasic: IsBasic(c.NameEN, "")}
 	}
 	rows := []Row{}
 	for _, key := range order {
@@ -307,6 +347,8 @@ func ForWishList(l domain.WishList, items []domain.InventoryItem) []Row {
 			Owned:          ownedQty,
 			Missing:        missing,
 			ImageSmall:     img,
+			TypeLine:       a.typeLine,
+			SetCode:        a.setCode,
 			IsBasicOrToken: a.isBasic || idx.basic(a.nameKey),
 		})
 	}

@@ -24,12 +24,23 @@ func New(items *store.File[domain.InventoryItem], decks *store.File[domain.Deck]
 func (s *Service) EnrichInventory(ctx context.Context) (enriched, remaining int, err error) {
 	err = s.items.Update(func(items []domain.InventoryItem) ([]domain.InventoryItem, error) {
 		for i := range items {
-			if items[i].Enriched && strings.TrimSpace(items[i].ImageSmall) != "" && strings.TrimSpace(items[i].TypeLine) != "" && items[i].ScryfallID != "" && items[i].OracleID != "" {
+			complete := isCompleteItem(items[i])
+			if complete && !needsFaceImages(items[i]) {
 				continue
 			}
 			card, ok := s.lookupInventory(ctx, items[i])
 			if !ok {
-				remaining++
+				if !complete {
+					remaining++
+				}
+				continue
+			}
+			if complete {
+				// Existing enriched double-faced records may predate faceImages support.
+				if len(card.FaceImages) > 1 {
+					items[i].FaceImages = append([]string{}, card.FaceImages...)
+					enriched++
+				}
 				continue
 			}
 			applyCardToItem(&items[i], card)
@@ -38,6 +49,14 @@ func (s *Service) EnrichInventory(ctx context.Context) (enriched, remaining int,
 		return items, nil
 	})
 	return enriched, remaining, err
+}
+
+func isCompleteItem(it domain.InventoryItem) bool {
+	return it.Enriched && strings.TrimSpace(it.ImageSmall) != "" && strings.TrimSpace(it.TypeLine) != "" && it.ScryfallID != "" && it.OracleID != ""
+}
+
+func needsFaceImages(it domain.InventoryItem) bool {
+	return len(it.FaceImages) < 2 && (strings.Contains(it.NameEn, " // ") || strings.Contains(it.TypeLine, " // "))
 }
 
 func (s *Service) lookupInventory(ctx context.Context, it domain.InventoryItem) (scryfall.Card, bool) {
@@ -73,6 +92,9 @@ func applyCardToItem(it *domain.InventoryItem, c scryfall.Card) {
 	}
 	if c.ImageGrid != "" {
 		it.ImageNormal = c.ImageGrid
+	}
+	if len(c.FaceImages) > 1 {
+		it.FaceImages = append([]string{}, c.FaceImages...)
 	}
 	if c.Rarity != "" {
 		it.Rarity = c.Rarity

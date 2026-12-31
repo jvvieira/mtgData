@@ -33,6 +33,7 @@ type InventoryItem struct {
 	Comment         string   `json:"comment"`
 	ImageSmall      string   `json:"imageSmall,omitempty"`
 	ImageNormal     string   `json:"imageNormal,omitempty"`
+	FaceImages      []string `json:"faceImages,omitempty"`
 	Enriched        bool     `json:"enriched"`
 	Manual          bool     `json:"manual"`
 	NameKey         string   `json:"nameKey"`

@@ -91,6 +91,33 @@ func TestCardBySetNumberMapsFieldsAndImages(t *testing.T) {
 	}
 }
 
+func TestCardBySetNumberMapsFaceImages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "cecil", "oracle_id": "oracle-cecil", "name": "Cecil, Dark Knight // Cecil, Redeemed Paladin",
+			"set": "fin", "collector_number": "91", "cmc": 1.0, "rarity": "rare",
+			"type_line": "Legendary Creature — Human Knight // Legendary Creature — Human Knight",
+			"card_faces": []map[string]any{
+				{"name": "Cecil, Dark Knight", "image_uris": map[string]any{"small": "https://img/s-front.jpg", "normal": "https://img/n-front.jpg"}},
+				{"name": "Cecil, Redeemed Paladin", "image_uris": map[string]any{"small": "https://img/s-back.jpg", "normal": "https://img/n-back.jpg"}},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	c := NewHTTP(srv.URL)
+	card, err := c.CardBySetNumber(context.Background(), "fin", "91")
+	if err != nil {
+		t.Fatalf("CardBySetNumber: %v", err)
+	}
+	if card.ImageThumb != "https://img/s-front.jpg" || card.ImageGrid != "https://img/n-front.jpg" {
+		t.Fatalf("images thumb=%q grid=%q", card.ImageThumb, card.ImageGrid)
+	}
+	if len(card.FaceImages) != 2 || card.FaceImages[0] != "https://img/n-front.jpg" || card.FaceImages[1] != "https://img/n-back.jpg" {
+		t.Fatalf("faceImages=%v", card.FaceImages)
+	}
+}
+
 func TestCachedClientAvoidsSecondRequest(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
