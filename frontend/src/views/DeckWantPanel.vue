@@ -109,34 +109,46 @@ onMounted(async () => {
 </script>
 
 <template>
-  <UCard>
+  <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3 class="text-base font-semibold text-slate-900">Want do deck</h3>
-        <label class="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" v-model="includeBasics" class="h-4 w-4 rounded border-slate-300 text-green-600" />
-          incluir básicos/tokens
+        <div>
+          <h3 class="text-base font-semibold text-[#1f2d28]">Want do deck</h3>
+          <p class="mt-0.5 text-sm text-[#6a7872]">Selecione faltantes e envie para uma pasta do inventário.</p>
+        </div>
+        <label class="flex items-center gap-2.5 text-sm text-[#41524c]">
+          <input type="checkbox" v-model="includeBasics" class="h-4 w-4 rounded border-[#bfcfca] text-[#2f7a52] focus:ring-[#7fb394]" />
+          Incluir básicos/tokens
         </label>
       </div>
     </template>
-    <div v-if="error" class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
-    <div v-if="message" class="mb-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
 
-    <div class="mb-3 flex flex-wrap items-end gap-3">
-      <label class="text-sm text-slate-700">Adicionar selecionadas à pasta
-        <select v-model="targetLocationId" data-testid="want-target-location" class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-          <option v-for="l in sortedLocations" :key="l.id" :value="l.id">{{ l.name }}</option>
-        </select>
-      </label>
-      <UButton color="primary" size="sm" data-testid="want-add-to-folder" :disabled="!targetLocationId || selectedKeys.length === 0 || adding" @click="addSelectedToFolder">
-        {{ adding ? "Adicionando..." : `Adicionar à pasta (${selectedKeys.length})` }}
-      </UButton>
-      <UButton color="neutral" variant="ghost" size="sm" @click="selectAllMissing">Selecionar faltantes</UButton>
-      <UButton color="neutral" variant="ghost" size="sm" @click="clearSelection">Limpar</UButton>
+    <div class="space-y-4 p-5">
+      <div v-if="error" class="status-error">{{ error }}</div>
+      <div v-if="message" class="status-success">{{ message }}</div>
+
+      <div class="flex flex-wrap items-end gap-3 rounded-xl border border-[#e7ece9] bg-[#fafcfb] p-4">
+        <label class="field-label min-w-[220px]">Adicionar selecionadas à pasta
+          <select v-model="targetLocationId" data-testid="want-target-location" class="field-input">
+            <option v-for="l in sortedLocations" :key="l.id" :value="l.id">{{ l.name }}</option>
+          </select>
+        </label>
+        <UButton color="primary" size="sm" class="!rounded-[10px]" data-testid="want-add-to-folder" :disabled="!targetLocationId || selectedKeys.length === 0 || adding" @click="addSelectedToFolder">
+          {{ adding ? "Adicionando..." : `Adicionar à pasta (${selectedKeys.length})` }}
+        </UButton>
+        <button type="button" class="btn-ghost" @click="selectAllMissing">Selecionar faltantes</button>
+        <button type="button" class="btn-ghost" @click="clearSelection">Limpar seleção</button>
+      </div>
+
+      <div v-if="loading" class="flex items-center gap-3 px-1 py-8 text-sm text-[#6a7872]">
+        <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#c9d8d1]" style="border-top-color:#2f7a52"></span>
+        Carregando...
+      </div>
+      <div v-else-if="visibleRows.length === 0" class="rounded-xl border border-[#e6ece9] bg-[#f8faf9] px-5 py-10 text-center">
+        <p class="text-sm font-medium text-[#3f4d48]">Nenhuma carta faltando</p>
+        <p class="mt-1 text-sm text-[#72807a]">Este deck está completo com base na sua coleção.</p>
+      </div>
+      <WantRowTable v-else :rows="visibleRows" :selected-keys="selectedKeys" selectable @toggle="toggle" />
     </div>
-
-    <div v-if="loading" class="py-6 text-sm text-slate-500">Carregando...</div>
-    <div v-else-if="visibleRows.length === 0" class="py-6 text-sm text-slate-500">Nenhuma carta faltando (todas completas).</div>
-    <WantRowTable v-else :rows="visibleRows" :selected-keys="selectedKeys" selectable @toggle="toggle" />
   </UCard>
 </template>

@@ -136,130 +136,159 @@ onMounted(load);
   <div class="space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-sm font-medium text-green-700">Want Lists</p>
-        <h2 class="text-3xl font-bold tracking-tight text-slate-900">{{ list?.name || "Want list" }}</h2>
+        <h1 class="page-title">{{ list?.name || "Want list" }}</h1>
       </div>
-      <RouterLink to="/wishlists" class="text-sm font-medium text-green-700 hover:text-green-800">← Voltar para Want Lists</RouterLink>
+      <RouterLink to="/wishlists" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#2f7a52] transition-colors hover:text-[#225f41]">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-5-5 5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Voltar para Want Lists
+      </RouterLink>
     </div>
 
-    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
-    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
-    <div v-if="loading" class="py-8 text-sm text-slate-500">Carregando...</div>
+    <div v-if="error" class="status-error">{{ error }}</div>
+    <div v-if="message" class="status-success">{{ message }}</div>
+    <div v-if="loading" class="flex items-center gap-3 px-1 py-10 text-sm text-[#6a7872]">
+      <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#c9d8d1]" style="border-top-color:#2f7a52"></span>
+      Carregando...
+    </div>
 
     <template v-else-if="list">
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Adicionar carta</h3></template>
+      <UCard class="overflow-hidden" :ui="{ body: 'p-5', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+        <template #header>
+          <div>
+            <h2 class="text-base font-semibold text-[#1f2d28]">Adicionar carta</h2>
+            <p class="mt-0.5 text-sm text-[#6a7872]">Busque no Scryfall e adicione à lista.</p>
+          </div>
+        </template>
         <div class="flex flex-wrap items-end gap-3">
-          <label class="min-w-[240px] flex-1 text-sm text-slate-700">Buscar (Scryfall)
-            <input v-model="searchQ" data-testid="wish-search" placeholder="nome..." class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <label class="field-label min-w-[240px] flex-1">Buscar (Scryfall)
+            <input v-model="searchQ" data-testid="wish-search" placeholder="Nome da carta..." class="field-input" />
           </label>
-          <UButton color="neutral" variant="soft" data-testid="wish-search-btn" @click="search">Buscar</UButton>
-          <label class="text-sm text-slate-700">Qtd
-            <input type="number" min="1" v-model.number="addQty" class="mt-1 w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <UButton color="neutral" variant="soft" class="!rounded-[10px]" data-testid="wish-search-btn" @click="search">Buscar</UButton>
+          <label class="field-label w-28">Qtd
+            <input type="number" min="1" v-model.number="addQty" class="field-input" />
           </label>
         </div>
-        <ul v-if="results.length" class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
-          <li v-for="(c, i) in results" :key="c.id + c.set + c.collectorNumber" class="flex items-center gap-3 px-3 py-2">
-            <CardThumb :src="c.imageThumb" :alt="c.name" :size="32" />
-            <span class="flex-1 text-sm text-slate-700">{{ c.name }} · {{ c.set.toUpperCase() }} #{{ c.collectorNumber }}</span>
-            <UButton size="xs" color="primary" :data-testid="'add-result-' + i" @click="addCard(c)">Adicionar</UButton>
+        <ul v-if="results.length" class="mt-4 divide-y divide-[#ebefed] overflow-hidden rounded-xl border border-[#dce6e1] bg-white">
+          <li v-for="(c, i) in results" :key="c.id + c.set + c.collectorNumber" class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#f8faf9]">
+            <CardThumb :src="c.imageThumb" :alt="c.name" :size="36" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium text-[#22312c]">{{ c.name }}</p>
+              <p class="text-xs text-[#6f7d77]">{{ c.set.toUpperCase() }} #{{ c.collectorNumber }}</p>
+            </div>
+            <UButton size="xs" color="primary" class="!rounded-lg" :data-testid="'add-result-' + i" @click="addCard(c)">Adicionar</UButton>
           </li>
         </ul>
       </UCard>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="text-sm font-medium text-slate-700">Exibição:</span>
-        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1">
-          <button type="button" data-testid="view-list" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'list' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'list'">Lista</button>
-          <button type="button" data-testid="view-grid" class="rounded-md px-3 py-1.5 text-sm" :class="viewMode === 'grid' ? 'bg-green-700 text-white' : 'text-slate-600 hover:bg-slate-50'" @click="viewMode = 'grid'">Cards</button>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-[#dde7e2] bg-white/70 px-4 py-3">
+        <span class="text-xs font-semibold uppercase tracking-[0.05em] text-[#6a7872]">Exibição</span>
+        <div class="inline-flex rounded-lg border border-[#d7e2dc] bg-white p-0.5 shadow-[0_1px_1px_rgba(28,35,32,0.03)]">
+          <button type="button" data-testid="view-list" class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors" :class="viewMode === 'list' ? 'bg-[#2f7a52] text-white shadow-sm' : 'text-[#5c6a65] hover:bg-[#f5f8f6] hover:text-[#24312d]'" @click="viewMode = 'list'">Lista</button>
+          <button type="button" data-testid="view-grid" class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors" :class="viewMode === 'grid' ? 'bg-[#2f7a52] text-white shadow-sm' : 'text-[#5c6a65] hover:bg-[#f5f8f6] hover:text-[#24312d]'" @click="viewMode = 'grid'">Cards</button>
         </div>
-        <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-slate-700">Por linha
-          <select v-model.number="gridCols" data-testid="grid-cols" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+        <label v-if="viewMode === 'grid'" class="flex items-center gap-2 text-sm text-[#55635e]">
+          <span class="text-xs font-semibold uppercase tracking-[0.05em] text-[#6a7872]">Por linha</span>
+          <select v-model.number="gridCols" data-testid="grid-cols" class="field-input !w-auto !py-1.5">
             <option :value="3">3</option>
             <option :value="4">4</option>
             <option :value="5">5</option>
           </select>
         </label>
-        <label class="flex items-center gap-2 text-sm text-slate-700">Agrupar
-          <select v-model="groupBy" data-testid="group-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+        <label class="flex items-center gap-2 text-sm text-[#55635e]">
+          <span class="text-xs font-semibold uppercase tracking-[0.05em] text-[#6a7872]">Agrupar</span>
+          <select v-model="groupBy" data-testid="group-by" class="field-input !w-auto !py-1.5">
             <option value="none">Nenhum</option>
             <option value="color">Cor</option>
             <option value="type">Tipo</option>
             <option value="cmc">CMC</option>
           </select>
         </label>
-        <label class="flex items-center gap-2 text-sm text-slate-700">Ordenar
-          <select v-model="sortBy" data-testid="sort-by" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+        <label class="flex items-center gap-2 text-sm text-[#55635e]">
+          <span class="text-xs font-semibold uppercase tracking-[0.05em] text-[#6a7872]">Ordenar</span>
+          <select v-model="sortBy" data-testid="sort-by" class="field-input !w-auto !py-1.5">
             <option value="name">Nome</option>
             <option value="cmc">CMC</option>
           </select>
         </label>
       </div>
 
-      <UCard v-for="(group, gi) in grouped" :key="group.key || 'all-'+gi">
+      <UCard v-for="(group, gi) in grouped" :key="group.key || 'all-'+gi" class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-5 py-3.5 border-b border-[#e7ece9] bg-[#fafcfb]' }">
         <template #header>
-          <h3 class="text-base font-semibold text-slate-900">{{ group.key || 'Cartas' }} <span class="text-sm font-normal text-slate-500">({{ group.cards.length }})</span></h3>
+          <div class="flex items-center gap-3">
+            <h3 class="text-base font-semibold text-[#1f2d28]">{{ group.key || 'Cartas' }}</h3>
+            <span class="rounded-full bg-[#edf2ef] px-2 py-0.5 text-[11px] font-medium text-[#66756f]">{{ group.cards.length }}</span>
+          </div>
         </template>
-        <div v-if="viewMode === 'list'" class="overflow-x-auto">
-          <table class="min-w-full text-sm">
+
+        <div v-if="viewMode === 'list'" class="table-wrap">
+          <table class="data-table">
             <thead>
-              <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th class="px-3 py-3">Img</th>
-                <th class="px-3 py-3">Nome</th>
-                <th class="px-3 py-3">Qtd</th>
-                <th class="px-3 py-3">Progresso</th>
-                <th class="px-3 py-3"></th>
+              <tr>
+                <th class="!w-[72px]">Carta</th>
+                <th>Nome</th>
+                <th class="!w-[110px]">Qtd</th>
+                <th>Progresso</th>
+                <th class="!w-[110px]"></th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
               <tr v-for="c in group.cards" :key="c.id">
-                <td class="px-3 py-2"><CardThumb :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" :size="32" /></td>
-                <td class="px-3 py-2 font-medium text-slate-900">{{ c.nameEn }}</td>
-                <td class="px-3 py-2">
-                  <input type="number" min="1" :value="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c.id, Number(($event.target as HTMLInputElement).value))" class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <td class="!py-2"><CardThumb :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" :size="36" /></td>
+                <td class="font-medium !text-[#1f2d28]">{{ c.nameEn }}</td>
+                <td>
+                  <input type="number" min="1" :value="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c.id, Number(($event.target as HTMLInputElement).value))" class="field-input !w-24 !py-1.5" />
                 </td>
-                <td class="px-3 py-2 text-slate-600">
+                <td class="!text-[#55645e]">
                   <template v-if="wantFor(c.nameKey)">
-                    tenho {{ wantFor(c.nameKey)!.owned }} de {{ wantFor(c.nameKey)!.needed }}
-                    <span v-if="wantFor(c.nameKey)!.missing > 0" class="text-red-700">(faltam {{ wantFor(c.nameKey)!.missing }})</span>
-                    <span v-else class="text-green-700">(complete)</span>
+                    <span class="tabular-nums">tenho {{ wantFor(c.nameKey)!.owned }} de {{ wantFor(c.nameKey)!.needed }}</span>
+                    <span v-if="wantFor(c.nameKey)!.missing > 0" class="ml-2 pill pill-danger">faltam {{ wantFor(c.nameKey)!.missing }}</span>
+                    <span v-else class="ml-2 pill pill-success">complete</span>
                   </template>
-                  <span v-else class="text-slate-400">-</span>
+                  <span v-else class="text-[#8a9691]">—</span>
                 </td>
-                <td class="px-3 py-2">
-                  <UButton size="xs" color="error" variant="ghost" @click="removeCard(c.id, c.nameEn)">Remover</UButton>
+                <td class="text-right">
+                  <button class="btn-danger-ghost" @click="removeCard(c.id, c.nameEn)">Remover</button>
                 </td>
               </tr>
               <tr v-if="group.cards.length === 0">
-                <td colspan="5" class="px-3 py-8 text-center text-sm text-slate-500">Nenhuma carta ainda.</td>
+                <td colspan="5" class="px-6 py-14 text-center">
+                  <p class="text-sm font-medium text-[#3f4d48]">Nenhuma carta ainda</p>
+                  <p class="mt-1 text-sm text-[#72807a]">Use a busca acima para adicionar cartas.</p>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
-          <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-            <div class="aspect-[63/88] overflow-hidden rounded-lg bg-slate-100">
-              <img v-if="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
-              <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">sem imagem</div>
-            </div>
-            <div class="mt-2 min-h-[2.5rem] text-sm font-medium leading-tight text-slate-900">{{ c.nameEn }}</div>
-            <div class="mt-2 flex items-center gap-2">
-              <label class="text-xs text-slate-500">Qtd</label>
-              <input type="number" min="1" :value="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c.id, Number(($event.target as HTMLInputElement).value))" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-sm" />
-            </div>
-            <div class="mt-2 text-xs text-slate-600">
-              <template v-if="wantFor(c.nameKey)">
-                {{ wantFor(c.nameKey)!.owned }}/{{ wantFor(c.nameKey)!.needed }}
-                <span v-if="wantFor(c.nameKey)!.missing > 0" class="text-red-700"> (faltam {{ wantFor(c.nameKey)!.missing }})</span>
-                <span v-else class="text-green-700"> (complete)</span>
-              </template>
-              <span v-else class="text-slate-400">-</span>
-            </div>
-            <div class="mt-2">
-              <UButton size="xs" color="error" variant="ghost" block @click="removeCard(c.id, c.nameEn)">Remover</UButton>
+
+        <div v-else class="p-4 sm:p-5">
+          <div class="grid gap-4" :class="gridCols === 5 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5' : gridCols === 4 ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'">
+            <div v-for="c in group.cards" :key="c.id" class="rounded-xl border border-[#dce6e1] bg-white p-2.5 shadow-[0_1px_2px_rgba(28,35,32,0.04)]">
+              <div class="aspect-[63/88] overflow-hidden rounded-lg bg-[#eef2f0] ring-1 ring-[#e3e8e6]">
+                <img v-if="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :src="c.imageSmall || wantFor(c.nameKey)?.imageSmall" :alt="c.nameEn" loading="lazy" class="h-full w-full object-cover" />
+                <div v-else class="flex h-full items-center justify-center px-3 text-center text-xs text-[#73817b]">sem imagem</div>
+              </div>
+              <div class="mt-2.5 min-h-[2.5rem] text-sm font-medium leading-snug text-[#1f2d28]">{{ c.nameEn }}</div>
+              <div class="mt-2 flex items-center gap-2">
+                <label class="text-[11px] font-medium uppercase tracking-[0.04em] text-[#6f7d77]">Qtd</label>
+                <input type="number" min="1" :value="c.quantity" :data-testid="'qty-' + c.id" @change="patchQty(c.id, Number(($event.target as HTMLInputElement).value))" class="field-input !w-full !px-2 !py-1.5" />
+              </div>
+              <div class="mt-2 text-xs text-[#5d6c66]">
+                <template v-if="wantFor(c.nameKey)">
+                  <span class="tabular-nums">{{ wantFor(c.nameKey)!.owned }}/{{ wantFor(c.nameKey)!.needed }}</span>
+                  <span v-if="wantFor(c.nameKey)!.missing > 0" class="text-[#b33e3e]"> (faltam {{ wantFor(c.nameKey)!.missing }})</span>
+                  <span v-else class="text-[#2a6d4d]"> (complete)</span>
+                </template>
+                <span v-else class="text-[#8a9691]">—</span>
+              </div>
+              <div class="mt-3">
+                <button class="btn-danger-ghost w-full justify-center !border !border-[#ecdede] !bg-[#fffafa] hover:!bg-[#fbf1f1]" @click="removeCard(c.id, c.nameEn)">Remover</button>
+              </div>
             </div>
           </div>
-          <div v-if="group.cards.length === 0" class="col-span-full px-3 py-8 text-center text-sm text-slate-500">Nenhuma carta ainda.</div>
+          <div v-if="group.cards.length === 0" class="px-6 py-14 text-center">
+            <p class="text-sm font-medium text-[#3f4d48]">Nenhuma carta ainda</p>
+            <p class="mt-1 text-sm text-[#72807a]">Use a busca acima para adicionar cartas.</p>
+          </div>
         </div>
       </UCard>
     </template>

@@ -13,8 +13,11 @@ watch(
 </script>
 
 <template>
-  <div class="inline-flex flex-none items-center justify-center overflow-hidden rounded-lg bg-slate-100" :style="{ width: (size || 44) + 'px', height: ((size || 44) * 1.4) + 'px' }">
+  <div
+    class="inline-flex flex-none items-center justify-center overflow-hidden rounded-[8px] bg-[#edf1ef] ring-1 ring-[#dfe7e3]"
+    :style="{ width: (size || 44) + 'px', height: ((size || 44) * 1.4) + 'px' }"
+  >
     <img v-if="src && !broken" :src="src" :alt="alt" loading="lazy" @error="broken = true" class="block h-full w-full object-cover" />
-    <div v-else class="px-1 text-center text-[9px] leading-tight text-slate-500">sem imagem</div>
+    <div v-else class="px-1 text-center text-[9px] font-medium leading-tight text-[#7a8782]">sem imagem</div>
   </div>
 </template>
