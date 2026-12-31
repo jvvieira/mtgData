@@ -115,6 +115,7 @@ func (h *Handlers) addLocationItem(w http.ResponseWriter, r *http.Request) {
 		CMC:             &cmc,
 		ImageSmall:      card.ImageThumb,
 		ImageNormal:     card.ImageGrid,
+		FaceImages:      append([]string{}, card.FaceImages...),
 		Enriched:        true,
 		Manual:          true,
 		NameKey:         cardname.Key(card.Name),

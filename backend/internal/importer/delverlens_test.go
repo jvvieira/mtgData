@@ -139,9 +139,100 @@ func TestRejectsInvalidQuantityWithWarning(t *testing.T) {
 	}
 }
 
+func TestEmptyQuantityDefaultsToOne(t *testing.T) {
+	csv := delverHeader + "\n" +
+		" ,\"FINAL FANTASY\",fin,,\"A Realm Reborn\",,,,R,G,,196,"
+	res := parse(t, csv)
+	if len(res.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1", len(res.Items))
+	}
+	if res.Items[0].Quantity != 1 {
+		t.Errorf("Quantity = %d, want 1", res.Items[0].Quantity)
+	}
+	if res.Items[0].NameEn != "A Realm Reborn" {
+		t.Errorf("NameEn = %q, want %q", res.Items[0].NameEn, "A Realm Reborn")
+	}
+}
+
+func TestParsesUTF8CSV(t *testing.T) {
+	row := " ,\"FINAL FANTASY\",fin,\"Aerith Gainsborough\",\"Aerith Gainsborough\",,,,R,W,,4,"
+	var buf bytes.Buffer
+	buf.Write([]byte{0xEF, 0xBB, 0xBF}) // UTF-8 BOM
+	buf.WriteString(delverHeader)
+	buf.WriteString("\n")
+	buf.WriteString(row)
+
+	res, err := ParseDelverLens(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatalf("ParseDelverLens: %v", err)
+	}
+	if len(res.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1", len(res.Items))
+	}
+	if res.Items[0].Quantity != 1 {
+		t.Errorf("Quantity = %d, want 1", res.Items[0].Quantity)
+	}
+	if res.Items[0].NameEn != "Aerith Gainsborough" {
+		t.Errorf("NameEn = %q, want %q", res.Items[0].NameEn, "Aerith Gainsborough")
+	}
+}
+
 func TestWrongHeaderIsError(t *testing.T) {
 	_, err := ParseDelverLens(strings.NewReader("Name,Qty\nBolt,1\n"))
 	if err == nil {
 		t.Fatal("expected error for wrong header")
+	}
+}
+
+func TestMergesDuplicatePrintingCaseInsensitiveCollector(t *testing.T) {
+	csv := delverHeader + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Ragnarok, Divine Deliverance","Ragnarok, Divine Deliverance",1,,,R,M,,99B,` + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Ragnarok, Divine Deliverance","Ragnarok, Divine Deliverance",1,,,R,M,,99b,`
+	res := parse(t, csv)
+	if len(res.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1", len(res.Items))
+	}
+	if res.Items[0].Quantity != 2 {
+		t.Fatalf("Quantity = %d, want 2", res.Items[0].Quantity)
+	}
+}
+
+func TestMergesDFCFrontAndBackRowsSamePrinting(t *testing.T) {
+	// Delver Lens can export transform cards as two rows (one per face) with
+	// different face names but same collector number. They are the same physical printing.
+	csv := delverHeader + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Cecil, Cavaleiro das Trevas","Cecil, Dark Knight",1,NM,EN,R,B,,91,` + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Cecil, Paladino Redimido","Cecil, Redeemed Paladin",1,NM,EN,R,W,,91,`
+	res := parse(t, csv)
+	if len(res.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1 (same DFC printing)", len(res.Items))
+	}
+	if res.Items[0].Quantity != 2 {
+		t.Fatalf("Quantity = %d, want 2", res.Items[0].Quantity)
+	}
+}
+
+func TestMergesDFCFrontAndBackRowsWithCollectorSuffix(t *testing.T) {
+	// Some sources export faces as 91a/91b.
+	csv := delverHeader + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Cecil, Cavaleiro das Trevas","Cecil, Dark Knight",1,NM,EN,R,B,,91a,` + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Cecil, Paladino Redimido","Cecil, Redeemed Paladin",1,NM,EN,R,W,,91b,`
+	res := parse(t, csv)
+	if len(res.Items) != 1 {
+		t.Fatalf("len(Items) = %d, want 1 (same DFC printing)", len(res.Items))
+	}
+	if res.Items[0].Quantity != 2 {
+		t.Fatalf("Quantity = %d, want 2", res.Items[0].Quantity)
+	}
+}
+
+func TestDoesNotMergeDifferentPrintingsWithNumericSuffix(t *testing.T) {
+	// "99" and "99b" can be different real printings/cards; do not merge.
+	csv := delverHeader + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Fang, Fearless l'Cie","Fang, Fearless l'Cie",1,,,R,B,,99,` + "\n" +
+		`"FINAL FANTASY","FINAL FANTASY",fin,"Ragnarok, Divine Deliverance","Ragnarok, Divine Deliverance",1,,,R,M,,99b,`
+	res := parse(t, csv)
+	if len(res.Items) != 2 {
+		t.Fatalf("len(Items) = %d, want 2 (different printings)", len(res.Items))
 	}
 }

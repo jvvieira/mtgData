@@ -24,6 +24,9 @@ type Card struct {
 	TypeLine        string   `json:"typeLine"`
 	ImageThumb      string   `json:"imageThumb"`
 	ImageGrid       string   `json:"imageGrid"`
+	// FaceImages holds the normal-size image URL of each face for two-sided cards
+	// (front/back), in Scryfall's card_faces order.
+	FaceImages      []string `json:"faceImages,omitempty"`
 }
 
 type Client interface {
@@ -180,14 +183,25 @@ type cardFacePayload struct {
 
 func (p cardPayload) toCard() Card {
 	thumb, grid := imageURIs(p.ImageURIs)
-	if thumb == "" && grid == "" && len(p.CardFaces) > 0 {
-		for _, face := range p.CardFaces {
-			t, g := imageURIs(face.ImageURIs)
-			if t != "" || g != "" {
-				thumb, grid = t, g
-				break
-			}
+	var faceThumb, faceGrid string
+	var faceImages []string
+	for _, face := range p.CardFaces {
+		t, g := imageURIs(face.ImageURIs)
+		if faceThumb == "" {
+			faceThumb = t
 		}
+		if faceGrid == "" {
+			faceGrid = g
+		}
+		if g != "" {
+			faceImages = append(faceImages, g)
+		}
+	}
+	if thumb == "" && grid == "" {
+		thumb, grid = faceThumb, faceGrid
+	}
+	if len(faceImages) < 2 {
+		faceImages = nil
 	}
 	colors := p.Colors
 	if colors == nil {
@@ -205,6 +219,7 @@ func (p cardPayload) toCard() Card {
 		TypeLine:        p.TypeLine,
 		ImageThumb:      thumb,
 		ImageGrid:       grid,
+		FaceImages:      faceImages,
 	}
 }
 

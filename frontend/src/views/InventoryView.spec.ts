@@ -203,4 +203,40 @@ describe("InventoryView", () => {
     expect(grid.classes().join(" ")).toContain("lg:grid-cols-4");
     expect(grid.classes().join(" ")).not.toContain("lg:grid-cols-5");
   });
+
+  it("flips double-faced card images using saved faceImages without extra requests", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    listInventory.mockResolvedValue({
+      items: [{
+        id: "dfc1", locationId: "l1", nameEn: "Cecil, Dark Knight // Cecil, Redeemed Paladin",
+        setCode: "fin", collectorNumber: "91", quantity: 1, color: "B", colors: ["B"], cmc: 1,
+        imageSmall: "https://img/s-front.jpg", imageNormal: "https://img/n-front.jpg",
+        faceImages: ["https://img/n-front.jpg", "https://img/n-back.jpg"],
+        enriched: true, manual: false, nameKey: "cecil",
+      }],
+      total: 1, totalCards: 1, distinctNames: 1,
+    });
+    const w = mount(InventoryView);
+    await flushPromises();
+
+    await w.find("tbody tr").trigger("click");
+    await flushPromises();
+
+    const modalImg = () => w.find(".fixed.inset-0 img");
+    expect(modalImg().attributes("src")).toBe("https://img/n-front.jpg");
+    const flip = w.find('[data-testid="flip-card-face"]');
+    expect(flip.exists()).toBe(true);
+    expect(flip.text()).toContain("Virar carta");
+    expect(w.text()).toContain("Lado 1 / 2");
+
+    await flip.trigger("click");
+    expect(modalImg().attributes("src")).toBe("https://img/n-back.jpg");
+    expect(w.text()).toContain("Lado 2 / 2");
+
+    await flip.trigger("click");
+    expect(modalImg().attributes("src")).toBe("https://img/n-front.jpg");
+
+    expect(fetchSpy.mock.calls.every(([url]) => String(url).startsWith("/api/"))).toBe(true);
+    fetchSpy.mockRestore();
+  });
 });

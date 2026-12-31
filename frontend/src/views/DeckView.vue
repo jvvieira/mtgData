@@ -57,10 +57,16 @@ function colorGroup(c: { colors?: string[]; typeLine?: string }) {
   return map[colors[0]] || colors[0];
 }
 function typeGroup(c: { typeLine?: string }) {
-  const tl = (c.typeLine || "");
-  const types = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Land", "Battle"];
-  for (const t of types) if (tl.includes(t)) return t;
-  return tl ? "Outro" : "Sem tipo";
+  const tl = (c.typeLine || "").toLowerCase();
+  if (!tl) return "Sem tipo";
+  const typePart = tl.split(/[—-]/)[0];
+  const types = ["creature", "instant", "sorcery", "artifact", "enchantment", "planeswalker", "land", "battle"];
+  let best: { pos: number; label: string } | null = null;
+  for (const t of types) {
+    const idx = typePart.indexOf(t);
+    if (idx >= 0 && (!best || idx > best.pos)) best = { pos: idx, label: t[0].toUpperCase() + t.slice(1) };
+  }
+  return best ? best.label : "Outro";
 }
 function cmcGroup(c: { cmc?: number | null }) {
   if (c.cmc === undefined || c.cmc === null || Number.isNaN(c.cmc as any)) return "CMC ?";

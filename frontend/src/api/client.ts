@@ -20,6 +20,7 @@ export type InventoryItem = {
   comment?: string;
   imageSmall?: string;
   imageNormal?: string;
+  faceImages?: string[];
   enriched: boolean;
   manual: boolean;
   nameKey: string;
@@ -71,6 +72,8 @@ export type WantRow = {
   owned: number;
   missing: number;
   imageSmall?: string;
+  typeLine?: string;
+  setCode?: string;
   isBasicOrToken: boolean;
   decks?: WantDeckRef[];
 };
