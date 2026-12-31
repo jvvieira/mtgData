@@ -36,31 +36,40 @@ onMounted(load);
   <div class="space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-sm font-medium text-green-700">Want Lists</p>
-        <h2 class="text-3xl font-bold tracking-tight text-slate-900">Want automática</h2>
-        <p class="mt-1 text-sm text-slate-500">Cartas que seus decks pedem e o quanto você já tem na coleção.</p>
+        <h1 class="page-title">Want automática</h1>
+        <p class="page-subtitle">Cartas que seus decks pedem e o quanto você já tem na coleção.</p>
       </div>
-      <RouterLink to="/wishlists" class="text-sm font-medium text-green-700 hover:text-green-800">← Voltar para Want Lists</RouterLink>
+      <RouterLink to="/wishlists" class="inline-flex items-center gap-1.5 text-sm font-medium text-[#2f7a52] transition-colors hover:text-[#225f41]">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-5-5 5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Voltar para Want Lists
+      </RouterLink>
     </div>
 
-    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-      {{ error }} <button class="ml-2 underline" @click="load">tentar de novo</button>
+    <div v-if="error" class="status-error flex flex-wrap items-center gap-2">
+      <span>{{ error }}</span>
+      <button class="font-medium underline underline-offset-2 hover:no-underline" @click="load">Tentar de novo</button>
     </div>
 
-    <UCard>
-      <div class="flex flex-wrap gap-6">
-        <label class="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" data-testid="include-basics" v-model="includeBasics" class="h-4 w-4 rounded border-slate-300 text-green-600" />
-          incluir básicos/tokens
+    <UCard class="overflow-hidden" :ui="{ body: 'p-0' }">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-[#e6ece9] bg-[#fbfcfb] px-5 py-4">
+        <label class="flex items-center gap-2.5 text-sm text-[#41524c]">
+          <input type="checkbox" data-testid="include-basics" v-model="includeBasics" class="h-4 w-4 rounded border-[#bfcfca] text-[#2f7a52] focus:ring-[#7fb394]" />
+          Incluir básicos/tokens
         </label>
-        <label class="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" data-testid="only-missing" v-model="onlyMissing" class="h-4 w-4 rounded border-slate-300 text-green-600" />
-          somente faltantes
+        <label class="flex items-center gap-2.5 text-sm text-[#41524c]">
+          <input type="checkbox" data-testid="only-missing" v-model="onlyMissing" class="h-4 w-4 rounded border-[#bfcfca] text-[#2f7a52] focus:ring-[#7fb394]" />
+          Somente faltantes
         </label>
+        <div class="ml-auto text-sm text-[#6a7872]">
+          <span class="font-medium tabular-nums text-[#3f4d48]">{{ visible.length }}</span> itens
+        </div>
       </div>
 
-      <div class="mt-4">
-        <div v-if="loading" class="py-8 text-sm text-slate-500">Carregando...</div>
+      <div class="p-0">
+        <div v-if="loading" class="flex items-center justify-center gap-3 px-6 py-16 text-sm text-[#6a7872]">
+          <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#c9d8d1]" style="border-top-color:#2f7a52"></span>
+          Carregando want list...
+        </div>
         <WantRowTable v-else :rows="visible" />
       </div>
     </UCard>

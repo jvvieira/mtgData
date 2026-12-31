@@ -79,57 +79,70 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div>
-      <p class="text-sm font-medium text-green-700">Coleção</p>
-      <h2 class="text-3xl font-bold tracking-tight text-slate-900">Want Lists</h2>
-      <p class="mt-1 text-sm text-slate-500">A want automática dos decks e suas listas nomeadas em um só lugar.</p>
+      <h1 class="page-title">Want Lists</h1>
+      <p class="page-subtitle">Acompanhe o que falta para seus decks e organize listas de compra nomeadas.</p>
     </div>
 
-    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
-    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
+    <div v-if="error" class="status-error">{{ error }}</div>
+    <div v-if="message" class="status-success">{{ message }}</div>
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <RouterLink to="/want" class="group block rounded-2xl border border-green-200 bg-white p-5 shadow-sm transition hover:border-green-300 hover:shadow-md" data-testid="auto-want-card">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <div class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">Automática</div>
-            <h3 class="mt-3 text-lg font-semibold text-slate-900 group-hover:text-green-700">Want automática</h3>
-            <p class="mt-1 text-sm text-slate-500">Cartas que faltam para seus decks.</p>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <RouterLink to="/want" class="group block rounded-2xl border border-[#cfe2d7] bg-[linear-gradient(180deg,#ffffff_0%,#f6fbf8_100%)] p-5 shadow-[0_1px_2px_rgba(28,35,32,0.04)] transition-all hover:-translate-y-0.5 hover:border-[#9fc3ae] hover:shadow-[0_10px_24px_rgba(40,70,55,0.08)]" data-testid="auto-want-card">
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-[#e8f3ec] px-2.5 py-1 text-[11px] font-semibold text-[#266248]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#3a8a5f]"></span>
+              Automática
+            </div>
+            <h2 class="mt-4 text-lg font-semibold tracking-[-0.01em] text-[#1f2d28] transition-colors group-hover:text-[#266248]">Want automática</h2>
+            <p class="mt-1.5 text-sm leading-relaxed text-[#68766f]">Cartas que faltam para completar seus decks.</p>
           </div>
-          <div class="text-right">
-            <div class="text-2xl font-bold text-slate-900">{{ autoLoading ? '…' : (autoMissing ?? '—') }}</div>
-            <div class="text-xs text-slate-500">faltando</div>
+          <div class="shrink-0 text-right">
+            <div class="text-3xl font-bold tracking-[-0.02em] tabular-nums text-[#1f2d28]">{{ autoLoading ? '…' : (autoMissing ?? '—') }}</div>
+            <div class="mt-1 text-xs font-medium text-[#6f7d77]">faltando</div>
           </div>
+        </div>
+        <div class="mt-5 flex items-center text-sm font-medium text-[#2f7a52]">
+          Abrir lista
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="ml-1.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true"><path d="M5 12h14m-6-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
       </RouterLink>
 
-      <div v-for="l in sortedLists" :key="l.id" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div v-for="l in sortedLists" :key="l.id" class="rounded-2xl border border-[#dce6e1] bg-white p-5 shadow-[0_1px_2px_rgba(28,35,32,0.04)] transition-shadow hover:shadow-[0_8px_20px_rgba(40,70,55,0.06)]">
         <RouterLink :to="`/wishlists/${l.id}`" class="group block">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <div class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Lista</div>
-              <h3 class="mt-3 text-lg font-semibold text-slate-900 group-hover:text-green-700">{{ l.name }}</h3>
-              <p class="mt-1 text-sm text-slate-500">Wish list nomeada</p>
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <div class="inline-flex items-center rounded-full bg-[#f0f4f2] px-2.5 py-1 text-[11px] font-semibold text-[#5d6c66]">Lista</div>
+              <h2 class="mt-4 truncate text-lg font-semibold tracking-[-0.01em] text-[#1f2d28] transition-colors group-hover:text-[#266248]">{{ l.name }}</h2>
+              <p class="mt-1.5 text-sm text-[#68766f]">Wish list nomeada</p>
             </div>
-            <div class="text-right">
-              <div class="text-2xl font-bold text-slate-900">{{ l.cards?.length ?? 0 }}</div>
-              <div class="text-xs text-slate-500">cartas</div>
+            <div class="shrink-0 text-right">
+              <div class="text-3xl font-bold tracking-[-0.02em] tabular-nums text-[#1f2d28]">{{ l.cards?.length ?? 0 }}</div>
+              <div class="mt-1 text-xs font-medium text-[#6f7d77]">cartas</div>
             </div>
           </div>
         </RouterLink>
-        <div class="mt-4 flex gap-2 border-t border-slate-100 pt-3">
-          <button class="text-sm font-medium text-slate-600 hover:text-slate-900" @click="rename(l.id, l.name)">Renomear</button>
-          <button class="text-sm font-medium text-red-600 hover:text-red-700" @click="remove(l.id, l.name)">Excluir</button>
+        <div class="mt-5 flex items-center gap-2 border-t border-[#edf1ee] pt-3">
+          <button class="btn-ghost !px-2 !py-1.5" @click="rename(l.id, l.name)">Renomear</button>
+          <button class="btn-danger-ghost !px-2 !py-1.5" @click="remove(l.id, l.name)">Excluir</button>
         </div>
       </div>
     </div>
 
-    <UCard>
-      <template #header><h3 class="text-base font-semibold text-slate-900">Nova want list</h3></template>
-      <div class="flex flex-wrap items-center gap-3">
-        <input v-model="newName" data-testid="new-wishlist-name" placeholder="Nome (ex: Pauper)" class="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <UButton color="primary" data-testid="create-wishlist" @click="create">Criar</UButton>
+    <UCard class="overflow-hidden" :ui="{ body: 'p-5', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+      <template #header>
+        <div>
+          <h2 class="text-base font-semibold text-[#1f2d28]">Nova want list</h2>
+          <p class="mt-0.5 text-sm text-[#6a7872]">Crie uma lista para compras, trocas ou um formato específico.</p>
+        </div>
+      </template>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="field-label min-w-[240px] flex-1">Nome da lista
+          <input v-model="newName" data-testid="new-wishlist-name" placeholder="Ex.: Pauper, Trocas, Upgrade Commander" class="field-input" />
+        </label>
+        <UButton color="primary" class="!rounded-[10px] !font-semibold" data-testid="create-wishlist" @click="create">Criar lista</UButton>
       </div>
-      <p v-if="!loading && sortedLists.length === 0" class="mt-3 text-sm text-slate-500">Nenhuma want list nomeada ainda. A automática acima já considera seus decks.</p>
+      <p v-if="!loading && sortedLists.length === 0" class="mt-4 text-sm text-[#72807a]">Nenhuma want list nomeada ainda. A automática acima já considera seus decks.</p>
     </UCard>
   </div>
 </template>

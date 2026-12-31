@@ -13,48 +13,53 @@ function isSelected(key: string) {
 </script>
 
 <template>
-  <div class="overflow-x-auto">
-    <table class="min-w-full text-sm">
+  <div class="table-wrap">
+    <table class="data-table">
       <thead>
-        <tr class="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <th v-if="selectable" class="px-3 py-3">Sel.</th>
-          <th class="px-3 py-3">Img</th>
-          <th class="px-3 py-3">Nome</th>
-          <th class="px-3 py-3">Progresso</th>
-          <th class="px-3 py-3">Falta</th>
-          <th class="px-3 py-3">Usada em</th>
+        <tr>
+          <th v-if="selectable" class="!w-12">Sel.</th>
+          <th class="!w-[72px]">Carta</th>
+          <th>Nome</th>
+          <th>Progresso</th>
+          <th>Falta</th>
+          <th>Usada em</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100">
+      <tbody>
         <tr v-for="r in visible" :key="r.nameKey" :data-testid="'want-' + r.nameKey">
-          <td v-if="selectable" class="px-3 py-2">
+          <td v-if="selectable">
             <input
               type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-green-600"
+              class="h-4 w-4 rounded border-[#bfcfca] text-[#2f7a52] focus:ring-[#7fb394]"
               :disabled="r.missing <= 0"
               :checked="isSelected(r.nameKey)"
               @change="emit('toggle', r.nameKey, ($event.target as HTMLInputElement).checked)"
             />
           </td>
-          <td class="px-3 py-2"><CardThumb :src="r.imageSmall" :alt="r.nameEn" :size="32" /></td>
-          <td class="px-3 py-2 font-medium text-slate-900">
-            {{ r.nameEn }}
-            <span v-if="r.isBasicOrToken" class="ml-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">básico/token</span>
+          <td class="!py-2"><CardThumb :src="r.imageSmall" :alt="r.nameEn" :size="36" /></td>
+          <td class="font-medium !text-[#1f2d28]">
+            <div class="flex flex-wrap items-center gap-2">
+              <span>{{ r.nameEn }}</span>
+              <span v-if="r.isBasicOrToken" class="pill pill-neutral">básico/token</span>
+            </div>
           </td>
-          <td class="px-3 py-2 text-slate-600">tenho {{ r.owned }} de {{ r.needed }}</td>
-          <td class="px-3 py-2">
-            <span v-if="r.missing > 0" class="inline-flex rounded-full bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">faltam {{ r.missing }}</span>
-            <span v-else class="inline-flex rounded-full bg-green-50 px-2 py-1 text-xs font-semibold text-green-700">complete</span>
+          <td class="tabular-nums !text-[#55645e]">tenho {{ r.owned }} de {{ r.needed }}</td>
+          <td>
+            <span v-if="r.missing > 0" class="pill pill-danger">faltam {{ r.missing }}</span>
+            <span v-else class="pill pill-success">completa</span>
           </td>
-          <td class="px-3 py-2">
-            <div class="flex flex-wrap gap-1">
-              <span v-for="d in r.decks || []" :key="d.id" class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{{ d.name }} ({{ d.pool }})</span>
-              <span v-if="!r.decks || r.decks.length === 0" class="text-xs text-slate-400">-</span>
+          <td>
+            <div class="flex flex-wrap gap-1.5">
+              <span v-for="d in r.decks || []" :key="d.id" class="pill pill-neutral">{{ d.name }} <span class="ml-0.5 opacity-70">({{ d.pool }})</span></span>
+              <span v-if="!r.decks || r.decks.length === 0" class="text-xs text-[#8a9691]">—</span>
             </div>
           </td>
         </tr>
         <tr v-if="visible.length === 0">
-          <td :colspan="selectable ? 6 : 5" class="px-3 py-8 text-center text-sm text-slate-500">Nada para mostrar.</td>
+          <td :colspan="selectable ? 6 : 5" class="px-6 py-14 text-center">
+            <p class="text-sm font-medium text-[#3f4d48]">Nada para mostrar</p>
+            <p class="mt-1 text-sm text-[#72807a]">Quando houver cartas nesta lista, elas aparecem aqui.</p>
+          </td>
         </tr>
       </tbody>
     </table>

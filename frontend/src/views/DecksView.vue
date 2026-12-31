@@ -74,55 +74,75 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div>
-      <p class="text-sm font-medium text-green-700">Coleção</p>
-      <h2 class="text-3xl font-bold tracking-tight text-slate-900">Decks</h2>
-      <p class="mt-1 text-sm text-slate-500">Gerencie seus decks e a want gerada por eles.</p>
+      <h1 class="page-title">Decks</h1>
+      <p class="page-subtitle">Gerencie seus decks e acompanhe o que falta para montá-los.</p>
     </div>
 
-    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
-    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
+    <div v-if="error" class="status-error">{{ error }}</div>
+    <div v-if="message" class="status-success">{{ message }}</div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Meus decks</h3></template>
-        <div v-if="loading" class="text-sm text-slate-500">Carregando...</div>
-        <ul v-else class="divide-y divide-slate-100">
-          <li v-for="d in decks" :key="d.id" class="flex flex-wrap items-center gap-3 py-3">
-            <RouterLink :to="`/decks/${d.id}`" class="min-w-[140px] flex-1 font-semibold text-slate-900 hover:text-green-700">{{ d.name }}</RouterLink>
-            <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{{ d.pool === 'exclusive' ? 'exclusivo' : 'compartilhado' }}</span>
-            <span v-if="d.format" class="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">{{ formatLabel(d.format) }}</span>
-            <span class="text-xs text-slate-500">{{ d.cards.length }} cartas</span>
-            <UButton size="xs" color="error" variant="ghost" :data-testid="'delete-deck-' + d.id" @click="remove(d.id, d.name)">Excluir</UButton>
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <UCard class="overflow-hidden" :ui="{ body: 'p-0', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-base font-semibold text-[#1f2d28]">Meus decks</h2>
+            <span class="text-xs font-medium text-[#6f7d77]">{{ decks.length }} {{ decks.length === 1 ? 'deck' : 'decks' }}</span>
+          </div>
+        </template>
+        <div v-if="loading" class="px-5 py-10 text-sm text-[#6a7872]">Carregando decks...</div>
+        <ul v-else class="divide-y divide-[#ebefed]">
+          <li v-for="d in decks" :key="d.id" class="flex flex-wrap items-center gap-3 px-5 py-4 transition-colors hover:bg-[#f8faf9]">
+            <div class="min-w-[180px] flex-1">
+              <RouterLink :to="`/decks/${d.id}`" class="font-semibold text-[#1f2d28] transition-colors hover:text-[#2a6d4d]">{{ d.name }}</RouterLink>
+              <p class="mt-0.5 text-xs text-[#6f7d77]">{{ d.cards.length }} cartas</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="pill pill-neutral">{{ d.pool === 'exclusive' ? 'Exclusivo' : 'Compartilhado' }}</span>
+              <span v-if="d.format" class="pill pill-brand">{{ formatLabel(d.format) }}</span>
+            </div>
+            <UButton size="xs" color="error" variant="ghost" class="!rounded-lg" :data-testid="'delete-deck-' + d.id" @click="remove(d.id, d.name)">Excluir</UButton>
           </li>
-          <li v-if="decks.length === 0" class="py-3 text-sm text-slate-500">Nenhum deck ainda.</li>
+          <li v-if="decks.length === 0" class="px-5 py-14 text-center">
+            <p class="text-sm font-medium text-[#3f4d48]">Nenhum deck ainda</p>
+            <p class="mt-1 text-sm text-[#72807a]">Crie seu primeiro deck no formulário ao lado.</p>
+          </li>
         </ul>
       </UCard>
 
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Novo deck</h3></template>
+      <UCard class="overflow-hidden" :ui="{ body: 'p-5 space-y-5', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+        <template #header>
+          <div>
+            <h2 class="text-base font-semibold text-[#1f2d28]">Novo deck</h2>
+            <p class="mt-0.5 text-sm text-[#6a7872]">Crie um deck vazio ou cole uma lista pronta.</p>
+          </div>
+        </template>
         <div class="space-y-4">
-          <div class="grid gap-3 sm:grid-cols-[1fr_220px_220px]">
-            <label class="text-sm text-slate-700">Nome
-              <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="field-label sm:col-span-2">Nome
+              <input v-model="newName" data-testid="new-name" placeholder="Nome do deck" class="field-input" />
             </label>
-            <label class="text-sm text-slate-700">Formato
-              <select v-model="newFormat" data-testid="new-format" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <label class="field-label">Formato
+              <select v-model="newFormat" data-testid="new-format" class="field-input">
                 <option value="">Selecione...</option>
                 <option v-for="f in FORMATS" :key="f.value" :value="f.value">{{ f.label }}</option>
               </select>
             </label>
-            <label class="text-sm text-slate-700">Pool
-              <select v-model="newPool" data-testid="new-pool" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+            <label class="field-label">Pool
+              <select v-model="newPool" data-testid="new-pool" class="field-input">
                 <option value="exclusive">Exclusivo</option>
                 <option value="shared">Compartilhado</option>
               </select>
             </label>
           </div>
-          <label class="block text-sm text-slate-700">Colar decklist (opcional)
-            <textarea v-model="newText" data-testid="new-text" rows="8" placeholder="4 Lightning Bolt&#10;20 Mountain" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"></textarea>
+          <label class="field-label">Colar decklist (opcional)
+            <textarea v-model="newText" data-testid="new-text" rows="8" placeholder="4 Lightning Bolt&#10;20 Mountain" class="field-input min-h-[180px] font-mono text-[13px] leading-relaxed"></textarea>
           </label>
-          <p class="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Ao colar texto, a lista inteira do deck é substituída pelas linhas coladas.</p>
-          <UButton color="primary" data-testid="create-deck" @click="create">Criar deck</UButton>
+          <p class="rounded-xl border border-[#efe3c8] bg-[#fffaf0] px-3.5 py-3 text-xs leading-relaxed text-[#7a6532]">
+            <span class="font-semibold">Atenção:</span> ao colar texto, a lista inteira do deck será substituída pelas linhas coladas.
+          </p>
+          <div class="pt-1">
+            <UButton color="primary" class="!rounded-[10px] !font-semibold" data-testid="create-deck" @click="create">Criar deck</UButton>
+          </div>
         </div>
       </UCard>
     </div>

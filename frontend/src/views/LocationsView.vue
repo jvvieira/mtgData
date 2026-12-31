@@ -112,68 +112,131 @@ onMounted(load);
 <template>
   <div class="space-y-6">
     <div>
-      <RouterLink to="/" class="mb-2 inline-block text-sm font-medium text-green-700 hover:text-green-800">← Voltar para Inventário</RouterLink>
-      <p class="text-sm font-medium text-green-700">Coleção</p>
-      <h2 class="text-3xl font-bold tracking-tight text-slate-900">Pastas</h2>
-      <p class="mt-1 text-sm text-slate-500">Organize a coleção em pastas/caixas. Cada pasta é independente (sem subpastas).</p>
+      <RouterLink to="/" class="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-[#2f7a52] transition-colors hover:text-[#225f41]">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-5-5 5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Voltar para Inventário
+      </RouterLink>
+      <h1 class="page-title">Pastas</h1>
+      <p class="page-subtitle">Organize a coleção em pastas/caixas. Cada pasta é independente (sem subpastas).</p>
     </div>
 
-    <div v-if="error" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ error }}</div>
-    <div v-if="message" class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ message }}</div>
+    <div v-if="error" class="status-error">{{ error }}</div>
+    <div v-if="message" class="status-success">{{ message }}</div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Pastas</h3></template>
-        <div v-if="loading" class="text-sm text-slate-500">Carregando...</div>
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+      <UCard class="overflow-hidden" :ui="{ body: 'p-5', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-[#1f2d28]">Pastas</h2>
+              <p class="mt-0.5 text-sm text-[#6a7872]">Selecione uma pasta para renomear ou importar.</p>
+            </div>
+            <span class="text-xs font-medium text-[#6f7d77]">{{ flat.length }}</span>
+          </div>
+        </template>
+
+        <div v-if="loading" class="flex items-center gap-3 py-8 text-sm text-[#6a7872]">
+          <span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#c9d8d1]" style="border-top-color:#2f7a52"></span>
+          Carregando pastas...
+        </div>
         <ul v-else class="space-y-2">
           <li v-for="l in flat" :key="l.id">
-            <button class="flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition" :class="selectedId === l.id ? 'border-green-300 bg-green-50' : 'border-slate-200 bg-white hover:bg-slate-50'" :data-testid="'select-' + l.id" @click="select(l.id)">
-              <span class="font-medium text-slate-900">{{ l.name }}</span>
-              <span class="text-xs text-slate-500">{{ l.totalCount ?? l.directCount ?? 0 }} cartas</span>
+            <button
+              class="flex w-full items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-all"
+              :class="selectedId === l.id
+                ? 'border-[#9fc3ae] bg-[#f2f8f5] shadow-[inset_0_0_0_1px_rgba(47,122,82,0.12)]'
+                : 'border-[#dce6e1] bg-white hover:border-[#bfd4c8] hover:bg-[#f9fbfa]'"
+              :data-testid="'select-' + l.id"
+              @click="select(l.id)"
+            >
+              <div class="min-w-0">
+                <span class="block truncate font-medium text-[#1f2d28]">{{ l.name }}</span>
+                <span class="mt-0.5 block text-xs text-[#70807a]">{{ l.type || 'pasta' }}</span>
+              </div>
+              <span class="shrink-0 rounded-full bg-[#eef3f1] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#55645e]">
+                {{ l.totalCount ?? l.directCount ?? 0 }} cartas
+              </span>
             </button>
           </li>
-          <li v-if="flat.length === 0" class="text-sm text-slate-500">Nenhuma pasta ainda.</li>
+          <li v-if="flat.length === 0" class="rounded-xl border border-dashed border-[#d7e3dd] bg-[#f8faf9] px-5 py-10 text-center">
+            <p class="text-sm font-medium text-[#3f4d48]">Nenhuma pasta ainda</p>
+            <p class="mt-1 text-sm text-[#72807a]">Crie uma pasta para começar a organizar sua coleção.</p>
+          </li>
         </ul>
 
-        <div class="mt-6 border-t border-slate-100 pt-4">
-          <h4 class="mb-3 text-sm font-semibold text-slate-900">Nova pasta</h4>
-          <div class="flex flex-wrap gap-3">
-            <input v-model="newName" placeholder="Nome" data-testid="new-name" class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <select v-model="newType" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-              <option value="box">Box</option>
-              <option value="binder">Binder</option>
-              <option value="outro">Outro</option>
-            </select>
-            <UButton color="primary" @click="create" data-testid="create-location">Criar</UButton>
+        <div class="mt-6 border-t border-[#e8edeb] pt-5">
+          <h3 class="text-sm font-semibold text-[#24322d]">Nova pasta</h3>
+          <div class="mt-3 flex flex-wrap items-end gap-3">
+            <label class="field-label min-w-[180px] flex-1">Nome
+              <input v-model="newName" placeholder="Ex.: Box Commander" data-testid="new-name" class="field-input" />
+            </label>
+            <label class="field-label w-[140px]">Tipo
+              <select v-model="newType" class="field-input">
+                <option value="box">Box</option>
+                <option value="binder">Binder</option>
+                <option value="outro">Outro</option>
+              </select>
+            </label>
+            <UButton color="primary" class="!rounded-[10px]" @click="create" data-testid="create-location">Criar</UButton>
           </div>
         </div>
       </UCard>
 
-      <UCard>
-        <template #header><h3 class="text-base font-semibold text-slate-900">Detalhe / Importar</h3></template>
-        <div v-if="!selectedId" class="text-sm text-slate-500">Selecione uma pasta.</div>
+      <UCard class="overflow-hidden" :ui="{ body: 'p-5', header: 'px-5 py-4 border-b border-[#e7ece9] bg-[#fafcfb]' }">
+        <template #header>
+          <div>
+            <h2 class="text-base font-semibold text-[#1f2d28]">Detalhes e importação</h2>
+            <p class="mt-0.5 text-sm text-[#6a7872]">Gerencie a pasta selecionada e importe um CSV do Delver Lens.</p>
+          </div>
+        </template>
+
+        <div v-if="!selectedId" class="rounded-xl border border-dashed border-[#d7e3dd] bg-[#f8faf9] px-5 py-12 text-center">
+          <p class="text-sm font-medium text-[#3f4d48]">Selecione uma pasta</p>
+          <p class="mt-1 text-sm text-[#72807a]">Os detalhes e a importação aparecem aqui.</p>
+        </div>
+
         <template v-else>
-          <p class="mb-4 text-sm text-slate-700"><span class="text-slate-500">Selecionada:</span> <strong class="text-slate-900">{{ byId.get(selectedId)?.name }}</strong></p>
-          <div class="flex flex-wrap gap-3">
-            <input v-model="renameName" placeholder="Nome" data-testid="rename-name" class="min-w-[180px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <UButton color="neutral" variant="soft" @click="renameSelected">Renomear</UButton>
-            <UButton color="error" variant="soft" @click="removeSelected">Excluir (cascata)</UButton>
+          <div class="rounded-xl border border-[#e7ece9] bg-[#fafcfb] p-4">
+            <p class="meta-label">Pasta selecionada</p>
+            <p class="mt-1 text-lg font-semibold tracking-[-0.01em] text-[#1f2d28]">{{ byId.get(selectedId)?.name }}</p>
           </div>
 
-          <div class="mt-6 border-t border-slate-100 pt-4">
-            <h4 class="text-sm font-semibold text-slate-900">Importar CSV (Delver Lens)</h4>
-            <p class="mt-1 text-sm text-slate-500">Substitui a coleção apenas desta pasta.</p>
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-              <input type="file" accept=".csv,text/csv" data-testid="import-file" @change="onFileChange" class="text-sm text-slate-700" />
-              <UButton :disabled="importing || !importFile" data-testid="import-submit" color="primary" @click="doImport">
-                {{ importing ? 'Importando...' : 'Importar' }}
-              </UButton>
+          <div class="mt-5 flex flex-wrap items-end gap-3">
+            <label class="field-label min-w-[200px] flex-1">Nome da pasta
+              <input v-model="renameName" placeholder="Nome" data-testid="rename-name" class="field-input" />
+            </label>
+            <UButton color="neutral" variant="soft" class="!rounded-[10px]" @click="renameSelected">Renomear</UButton>
+            <UButton color="error" variant="soft" class="!rounded-[10px]" @click="removeSelected">Excluir (cascata)</UButton>
+          </div>
+
+          <div class="mt-6 border-t border-[#e8edeb] pt-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold text-[#24322d]">Importar CSV (Delver Lens)</h3>
+                <p class="mt-1 text-sm text-[#6a7872]">Substitui a coleção apenas desta pasta. Outros locais não são afetados.</p>
+              </div>
             </div>
-            <div v-if="importResult" class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700" data-testid="import-result">
-              <p><strong class="text-slate-900">{{ importResult.imported }}</strong> cartas importadas ({{ importResult.pending }} pendentes de enriquecimento).</p>
-              <div v-if="importResult.warnings.length" class="mt-2">
-                <p class="font-medium text-amber-800">Avisos:</p>
-                <ul class="mt-1 list-disc pl-5 text-amber-800">
+
+            <div class="mt-4 rounded-xl border border-[#dce6e1] bg-white p-4">
+              <label class="field-label">Arquivo CSV
+                <input type="file" accept=".csv,text/csv" data-testid="import-file" @change="onFileChange" class="block w-full text-sm text-[#52625c] file:mr-3 file:rounded-lg file:border file:border-[#cfdad4] file:bg-[#f6f9f7] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#34423d] hover:file:bg-[#eef4f1]" />
+              </label>
+              <div class="mt-4 flex items-center gap-3">
+                <UButton :disabled="importing || !importFile" data-testid="import-submit" color="primary" class="!rounded-[10px]" @click="doImport">
+                  {{ importing ? 'Importando...' : 'Importar CSV' }}
+                </UButton>
+                <span v-if="importFile" class="text-xs text-[#6f7d77] truncate">{{ importFile.name }}</span>
+              </div>
+            </div>
+
+            <div v-if="importResult" class="mt-4 rounded-xl border border-[#d7e5dd] bg-[#f6faf8] p-4 text-sm text-[#3f5a4d]" data-testid="import-result">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <p><strong class="font-semibold text-[#1f4a36]">{{ importResult.imported }}</strong> cartas importadas</p>
+                <p class="text-[#5f726a]">{{ importResult.pending }} pendentes de enriquecimento</p>
+              </div>
+              <div v-if="importResult.warnings.length" class="mt-3 rounded-lg border border-[#efe3c8] bg-[#fffaf0] p-3">
+                <p class="font-medium text-[#7a6532]">Avisos</p>
+                <ul class="mt-2 list-disc space-y-1 pl-5 text-[#7a6532]">
                   <li v-for="(w, i) in importResult.warnings" :key="i">{{ w }}</li>
                 </ul>
               </div>
